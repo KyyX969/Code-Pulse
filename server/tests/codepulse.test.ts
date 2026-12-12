@@ -46,6 +46,7 @@ describe('CodePulse Core & API Integration', () => {
 
   beforeAll(async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codepulse-test-'));
+    process.env.CODEPULSE_LOCAL_SYNC_DIR = path.join(tmpDir, 'desktop-sync');
     const dbPath = path.join(tmpDir, 'test-db.json');
     store = new LocalJsonStore(dbPath, { seedDemoData: true });
     await store.init();
@@ -448,6 +449,113 @@ describe('CodePulse Core & API Integration', () => {
       expect(
         listAfter.body.workspaces.some((w: { id: string }) => w.id === ownedWorkspaceId),
       ).toBe(false);
+    });
+
+    it('supports Desktop Bearer auth, Zero-Git incremental SHA-256 snapshots, and Team Preview archives', async () => {
+      const regRes = await request(app).post('/api/auth/register').send({
+        email: 'desktop@codepulse.dev',
+        password: 'password123',
+        username: 'desktop-dev',
+        displayName: 'Desktop Dev',
+        role: 'leader',
+      });
+      expect(regRes.status).toBe(201);
+      const token = regRes.body.token as string;
+      expect(typeof token).toBe('string');
+
+      const wsRes = await request(app)
+        .post('/api/workspaces')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'ZeroGit Desktop Workspace' });
+      expect(wsRes.status).toBe(201);
+      const wsId = wsRes.body.workspace.id as string;
+
+      // Push initial snapshot v1 with two files
+      const push1 = await request(app)
+        .post(`/api/workspaces/${wsId}/sync`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          message: 'Initial Zero-Git snapshot',
+          manifest: [
+            { relative_path: 'src/index.ts', hash: 'h1', size: 12, is_text: true },
+            { relative_path: 'README.md', hash: 'h2', size: 8, is_text: true },
+          ],
+          files: [
+            {
+              relative_path: 'src/index.ts',
+              hash: 'h1',
+              size: 12,
+              encoding: 'utf8',
+              content: 'console.log(1)',
+            },
+            {
+              relative_path: 'README.md',
+              hash: 'h2',
+              size: 8,
+              encoding: 'utf8',
+              content: '# Hello\n',
+            },
+          ],
+        });
+      expect(push1.status).toBe(201);
+      expect(push1.body.snapshot.version).toBe(1);
+      expect(push1.body.snapshot.changedCount).toBe(2);
+
+      // Push delta snapshot v2 uploading ONLY modified file while retaining README.md
+      const push2 = await request(app)
+        .post(`/api/workspaces/${wsId}/sync`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          message: 'Update index.ts only',
+          manifest: [
+            { relative_path: 'src/index.ts', hash: 'h1b', size: 14, is_text: true },
+            { relative_path: 'README.md', hash: 'h2', size: 8, is_text: true },
+          ],
+          files: [
+            {
+              relative_path: 'src/index.ts',
+              hash: 'h1b',
+              size: 14,
+              encoding: 'utf8',
+              content: 'console.log(2)',
+            },
+          ],
+        });
+      expect(push2.status).toBe(201);
+      expect(push2.body.snapshot.version).toBe(2);
+      expect(push2.body.snapshot.modifiedFiles).toEqual(['src/index.ts']);
+
+      const pullDetail = await request(app)
+        .get(`/api/workspaces/${wsId}/sync/${push2.body.snapshot.id}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(pullDetail.status).toBe(200);
+      expect(pullDetail.body.files).toHaveLength(2);
+      const readme = (pullDetail.body.files as Array<{ relative_path: string; content: string }>).find(
+        (f) => f.relative_path === 'README.md',
+      );
+      expect(readme?.content).toBe('# Hello\n');
+
+      // Publish & download Team Snapshot Preview archive
+      const sampleZipB64 = Buffer.from('PK\x03\x04fake-zip-bytes').toString('base64');
+      const pubRes = await request(app)
+        .post(`/api/workspaces/${wsId}/previews`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          label: 'Sprint 1 Desktop Preview',
+          commandRan: 'npm run build',
+          outputDir: 'dist',
+          fileCount: 4,
+          archiveSizeBytes: 18,
+          zipBase64: sampleZipB64,
+        });
+      expect(pubRes.status).toBe(201);
+      expect(pubRes.body.preview.version).toBe(1);
+
+      const dlRes = await request(app)
+        .get(`/api/workspaces/${wsId}/previews/${pubRes.body.preview.id}/download`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(dlRes.status).toBe(200);
+      expect(dlRes.body.zipBase64).toBe(sampleZipB64);
     });
   });
 });

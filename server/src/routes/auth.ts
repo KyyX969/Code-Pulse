@@ -126,7 +126,7 @@ authRouter.post('/register', async (req, res) => {
 
   const sessionToken = signSessionToken(user.id);
   res.cookie(SESSION_COOKIE_NAME, sessionToken, COOKIE_OPTIONS);
-  res.status(201).json({ user: toPublicUser(user) });
+  res.status(201).json({ user: toPublicUser(user), token: sessionToken });
 });
 
 authRouter.post('/login', async (req, res) => {
@@ -176,7 +176,7 @@ authRouter.post('/login', async (req, res) => {
 
     const sessionToken = signSessionToken(user.id);
     res.cookie(SESSION_COOKIE_NAME, sessionToken, COOKIE_OPTIONS);
-    res.json({ user: toPublicUser(user) });
+    res.json({ user: toPublicUser(user), token: sessionToken });
     return;
   }
 
@@ -188,7 +188,7 @@ authRouter.post('/login', async (req, res) => {
 
   const sessionToken = signSessionToken(user.id);
   res.cookie(SESSION_COOKIE_NAME, sessionToken, COOKIE_OPTIONS);
-  res.json({ user: toPublicUser(user) });
+  res.json({ user: toPublicUser(user), token: sessionToken });
 });
 
 type GitHubOAuthIntent = 'login' | 'register' | 'connect' | 'auto';

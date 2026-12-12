@@ -1688,7 +1688,21 @@ function ProjectsDirectorySection({
                 </div>
 
                 <div className="pt-3 border-t border-white/8 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void onEnterProject(ws.id, 'sync')}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-[11px] text-emerald-300 cursor-pointer"
+                    >
+                      Zero-Git
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onEnterProject(ws.id, 'preview')}
+                      className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/25 text-[11px] text-cyan-300 cursor-pointer"
+                    >
+                      Preview
+                    </button>
                     <button
                       type="button"
                       onClick={() => void onEnterProject(ws.id, 'gatekeeper')}
@@ -1698,17 +1712,10 @@ function ProjectsDirectorySection({
                     </button>
                     <button
                       type="button"
-                      onClick={() => void onEnterProject(ws.id, 'deployments')}
-                      className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-[11px] text-zinc-300 cursor-pointer"
-                    >
-                      {L('Deployment', 'Deployments')}
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => void onEnterProject(ws.id, 'manage')}
                       className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-[11px] text-zinc-300 cursor-pointer"
                     >
-                      {L('Tim & Undangan', 'Team & Invites')}
+                      {L('Tim', 'Team')}
                     </button>
                   </div>
                   <button

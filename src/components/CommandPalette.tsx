@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  FolderSync,
   GitBranch,
+  Globe,
   Kanban,
   Monitor,
   Plus,
@@ -13,7 +15,14 @@ import {
 import type { Task } from '../../shared/types.ts';
 import { useLanguage } from '../lib/i18nContext.ts';
 
-export type PaletteTab = 'board' | 'gatekeeper' | 'deployments' | 'live' | 'manage';
+export type PaletteTab =
+  | 'board'
+  | 'sync'
+  | 'preview'
+  | 'gatekeeper'
+  | 'deployments'
+  | 'live'
+  | 'manage';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -61,6 +70,22 @@ export function CommandPalette({
         hint: 'G B',
         icon: <Kanban className="w-4 h-4 text-indigo-400" />,
         run: () => onNavigate('board'),
+      },
+      {
+        id: 'nav-sync',
+        group: L('Navigasi', 'Navigation'),
+        label: L('Buka Zero-Git Sync Engine', 'Go to Zero-Git Sync Engine'),
+        hint: 'G Z',
+        icon: <FolderSync className="w-4 h-4 text-emerald-400" />,
+        run: () => onNavigate('sync'),
+      },
+      {
+        id: 'nav-preview',
+        group: L('Navigasi', 'Navigation'),
+        label: L('Buka Team Snapshot Preview', 'Go to Team Snapshot Preview'),
+        hint: 'G P',
+        icon: <Globe className="w-4 h-4 text-cyan-400" />,
+        run: () => onNavigate('preview'),
       },
       {
         id: 'nav-gatekeeper',

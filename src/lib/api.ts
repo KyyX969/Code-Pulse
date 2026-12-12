@@ -1,13 +1,16 @@
 import type {
   Deployment,
   DiffSummary,
+  FileManifestEntry,
   GitHubRepoItem,
   LiveSession,
   PublicUser,
+  SyncFilePayload,
   SystemCapabilities,
   Task,
   TaskPriority,
   TaskStatus,
+  TeamPreviewSnapshot,
   UserRole,
   VercelDetectedPreset,
   VercelEnvVarInput,
@@ -17,18 +20,72 @@ import type {
   WebhookEvent,
   Workspace,
   WorkspaceInvitation,
+  ZeroGitSnapshot,
 } from '../../shared/types.ts';
+import { isTauriRuntime } from './tauriBridge.ts';
+
+const DEFAULT_DESKTOP_API_BASE = 'https://opensource-codepulse.vercel.app';
+const API_BASE_STORAGE_KEY = 'cp_api_base_url';
+const SESSION_TOKEN_STORAGE_KEY = 'cp_desktop_session_token';
+
+export function getApiBaseUrl(): string {
+  if (typeof window === 'undefined') return '';
+  if (!isTauriRuntime()) return '';
+
+  const stored = window.localStorage.getItem(API_BASE_STORAGE_KEY)?.trim();
+  if (stored) return stored.replace(/\/$/, '');
+
+  const envUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+  if (envUrl) return envUrl.replace(/\/$/, '');
+
+  return DEFAULT_DESKTOP_API_BASE;
+}
+
+export function setApiBaseUrl(url: string): void {
+  if (typeof window === 'undefined') return;
+  const clean = url.trim().replace(/\/$/, '');
+  if (!clean) {
+    window.localStorage.removeItem(API_BASE_STORAGE_KEY);
+  } else {
+    window.localStorage.setItem(API_BASE_STORAGE_KEY, clean);
+  }
+}
+
+export function getStoredSessionToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return window.localStorage.getItem(SESSION_TOKEN_STORAGE_KEY);
+}
+
+export function setStoredSessionToken(token: string | null): void {
+  if (typeof window === 'undefined') return;
+  if (!token) {
+    window.localStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
+  } else {
+    window.localStorage.setItem(SESSION_TOKEN_STORAGE_KEY, token);
+  }
+}
+
+export function resolveApiUrl(url: string): string {
+  if (/^https?:\/\//i.test(url)) return url;
+  const base = getApiBaseUrl();
+  return base ? `${base}${url}` : url;
+}
 
 export function buildInviteUrl(inviteCode: string): string {
-  return `${window.location.origin}/?invite=${encodeURIComponent(inviteCode)}`;
+  const origin = isTauriRuntime()
+    ? getApiBaseUrl() || DEFAULT_DESKTOP_API_BASE
+    : window.location.origin;
+  return `${origin}/?invite=${encodeURIComponent(inviteCode)}`;
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    credentials: 'include',
+  const token = getStoredSessionToken();
+  const res = await fetch(resolveApiUrl(url), {
+    credentials: isTauriRuntime() ? 'omit' : 'include',
     ...init,
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers || {}),
     },
   });
@@ -53,23 +110,29 @@ export const api = {
       capabilities: SystemCapabilities;
     }>('/api/auth/me'),
 
-  register: (payload: {
+  register: async (payload: {
     email: string;
     password: string;
     username: string;
     displayName: string;
     role: UserRole;
-  }) =>
-    request<{ user: PublicUser }>('/api/auth/register', {
+  }) => {
+    const res = await request<{ user: PublicUser; token?: string }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
+    });
+    if (res.token) setStoredSessionToken(res.token);
+    return res;
+  },
 
-  login: (payload: { email: string; password: string }) =>
-    request<{ user: PublicUser }>('/api/auth/login', {
+  login: async (payload: { email: string; password: string }) => {
+    const res = await request<{ user: PublicUser; token?: string }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
+    });
+    if (res.token) setStoredSessionToken(res.token);
+    return res;
+  },
 
   linkVercelToken: (token: string) =>
     request<{ user: PublicUser }>('/api/auth/vercel/token', {
@@ -77,7 +140,13 @@ export const api = {
       body: JSON.stringify({ token }),
     }),
 
-  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  logout: async () => {
+    try {
+      return await request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+    } finally {
+      setStoredSessionToken(null);
+    }
+  },
 
   // F-02 Workspaces & Integrations
   listWorkspaces: () => request<{ workspaces: Workspace[] }>('/api/workspaces'),
@@ -386,5 +455,67 @@ export const api = {
     request<{ workspace: Workspace }>(`/api/workspaces/${workspaceId}/members/${userId}`, {
       method: 'DELETE',
     }),
+
+  // Zero-Git Desktop Sync & Snapshots
+  listZeroGitSnapshots: (workspaceId: string) =>
+    request<{ snapshots: ZeroGitSnapshot[]; latest: ZeroGitSnapshot | null }>(
+      `/api/workspaces/${workspaceId}/sync`,
+    ),
+
+  getZeroGitSnapshotDetail: (workspaceId: string, snapshotId: string) =>
+    request<{ snapshot: ZeroGitSnapshot; files: SyncFilePayload[] }>(
+      `/api/workspaces/${workspaceId}/sync/${snapshotId}`,
+    ),
+
+  pushZeroGitSnapshot: (
+    workspaceId: string,
+    payload: {
+      message: string;
+      taskCode?: string | null;
+      manifest: FileManifestEntry[];
+      files: SyncFilePayload[];
+    },
+  ) =>
+    request<{ snapshot: ZeroGitSnapshot }>(`/api/workspaces/${workspaceId}/sync`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // In-App Team Snapshot Previews
+  listTeamPreviews: (workspaceId: string) =>
+    request<{ previews: TeamPreviewSnapshot[]; latest: TeamPreviewSnapshot | null }>(
+      `/api/workspaces/${workspaceId}/previews`,
+    ),
+
+  createPreviewUploadUrl: (workspaceId: string) =>
+    request<{
+      previewId: string;
+      signed: { storagePath: string; signedUrl: string; token: string } | null;
+    }>(`/api/workspaces/${workspaceId}/previews/upload-url`, {
+      method: 'POST',
+    }),
+
+  publishTeamPreview: (
+    workspaceId: string,
+    payload: {
+      previewId?: string;
+      label: string;
+      commandRan: string;
+      outputDir: string;
+      fileCount: number;
+      archiveSizeBytes: number;
+      zipBase64?: string;
+      storagePath?: string;
+    },
+  ) =>
+    request<{ preview: TeamPreviewSnapshot }>(`/api/workspaces/${workspaceId}/previews`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  downloadTeamPreview: (workspaceId: string, previewId: string) =>
+    request<{ preview: TeamPreviewSnapshot; zipBase64: string }>(
+      `/api/workspaces/${workspaceId}/previews/${previewId}/download`,
+    ),
 };
 

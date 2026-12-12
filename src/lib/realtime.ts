@@ -1,5 +1,7 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type { RealtimeServerMessage, RtcSignalType } from '../../shared/types.ts';
+import { getApiBaseUrl } from './api.ts';
+import { isTauriRuntime } from './tauriBridge.ts';
 
 export type SocketConnectionState = 'disconnected' | 'connecting' | 'connected';
 
@@ -22,11 +24,8 @@ class RealtimeClient {
   private supabase: SupabaseClient | null = null;
   private supabaseChannel: RealtimeChannel | null = null;
   private pendingSupabaseSignals: Array<{
-    type: 'rtc:signal';
+    event: 'rtc:signal' | 'workspace:event';
     workspaceId: string;
-    fromUserId: string;
-    toUserId: string;
-    signalType: RtcSignalType;
     payload: unknown;
   }> = [];
 
@@ -66,23 +65,40 @@ class RealtimeClient {
     this.userId = userId;
     this.shouldReconnect = true;
 
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.sendSubscribe();
-      this.setStatus('connected');
-    } else if ((!this.ws || this.ws.readyState === WebSocket.CLOSED) && this.wsFailedAttempts < 2) {
-      this.openSocket();
+    const desktopHttpsRemote =
+      isTauriRuntime() && getApiBaseUrl().startsWith('https://');
+
+    if (!desktopHttpsRemote) {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.sendSubscribe();
+        this.setStatus('connected');
+      } else if (
+        (!this.ws || this.ws.readyState === WebSocket.CLOSED) &&
+        this.wsFailedAttempts < 2
+      ) {
+        this.openSocket();
+      }
     }
 
     this.connectSupabaseChannel(workspaceId);
+  }
+
+  private resolveWsUrl(): string {
+    if (isTauriRuntime()) {
+      const apiBase = getApiBaseUrl();
+      if (apiBase) {
+        return `${apiBase.replace(/^http/i, 'ws')}/ws`;
+      }
+    }
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${protocol}//${window.location.host}/ws`;
   }
 
   private openSocket(): void {
     if (!this.supabaseConnected) {
       this.setStatus('connecting');
     }
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${protocol}//${window.location.host}/ws`;
-    const socket = new WebSocket(url);
+    const socket = new WebSocket(this.resolveWsUrl());
     this.ws = socket;
 
     socket.onopen = () => {
@@ -130,7 +146,6 @@ class RealtimeClient {
 
   private connectSupabaseChannel(workspaceId: string): void {
     if (!this.supabase) return;
-    // Avoid tearing down an already active/subscribing channel for the same workspace
     if (this.supabaseChannel && this.supabaseWorkspaceId === workspaceId) {
       return;
     }
@@ -165,18 +180,25 @@ class RealtimeClient {
           }
         }
       })
+      .on('broadcast', { event: 'workspace:event' }, ({ payload }) => {
+        if (!payload) return;
+        const msg = payload as RealtimeServerMessage;
+        for (const listener of this.listeners) {
+          listener(msg);
+        }
+      })
       .subscribe((channelStatus) => {
         if (this.supabaseChannel !== channel) return;
         if (channelStatus === 'SUBSCRIBED') {
           this.supabaseConnected = true;
           this.setStatus('connected');
           const queued = this.pendingSupabaseSignals.splice(0, this.pendingSupabaseSignals.length);
-          for (const packet of queued) {
-            if (packet.workspaceId === workspaceId) {
+          for (const item of queued) {
+            if (item.workspaceId === workspaceId) {
               void channel.send({
                 type: 'broadcast',
-                event: 'rtc:signal',
-                payload: packet,
+                event: item.event,
+                payload: item.payload,
               });
             }
           }
@@ -219,11 +241,32 @@ class RealtimeClient {
           payload: packet,
         });
       } else if (params.signalType !== 'voice-audio-chunk') {
-        // Queue control/SDP/ICE signals until channel finishes SUBSCRIBED handshake
-        this.pendingSupabaseSignals.push(packet);
+        this.pendingSupabaseSignals.push({
+          event: 'rtc:signal',
+          workspaceId: params.workspaceId,
+          payload: packet,
+        });
         if (this.pendingSupabaseSignals.length > 40) {
           this.pendingSupabaseSignals.shift();
         }
+      }
+    }
+  }
+
+  broadcastWorkspaceEvent(workspaceId: string, msg: RealtimeServerMessage): void {
+    if (this.supabaseChannel) {
+      if (this.supabaseConnected) {
+        void this.supabaseChannel.send({
+          type: 'broadcast',
+          event: 'workspace:event',
+          payload: msg,
+        });
+      } else {
+        this.pendingSupabaseSignals.push({
+          event: 'workspace:event',
+          workspaceId,
+          payload: msg,
+        });
       }
     }
   }

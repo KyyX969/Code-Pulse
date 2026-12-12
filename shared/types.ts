@@ -255,6 +255,61 @@ export type RtcSignalType =
   | 'voice-ice'
   | 'voice-audio-chunk';
 
+export interface FileManifestEntry {
+  relative_path: string;
+  hash: string;
+  size: number;
+  is_text?: boolean;
+}
+
+export interface ZeroGitDiffSummary {
+  added: string[];
+  modified: string[];
+  deleted: string[];
+}
+
+export interface SyncFilePayload {
+  relative_path: string;
+  hash: string;
+  size: number;
+  encoding: 'utf8' | 'base64';
+  content: string;
+}
+
+export interface ZeroGitSnapshot {
+  id: string;
+  workspaceId: string;
+  authorId: string;
+  authorUsername: string;
+  authorAvatarUrl: string;
+  version: number;
+  message: string;
+  taskCode: string | null;
+  manifest: FileManifestEntry[];
+  changedCount: number;
+  addedFiles: string[];
+  modifiedFiles: string[];
+  deletedFiles: string[];
+  totalSizeBytes: number;
+  createdAt: string;
+}
+
+export interface TeamPreviewSnapshot {
+  id: string;
+  workspaceId: string;
+  authorId: string;
+  authorUsername: string;
+  authorAvatarUrl: string;
+  version: number;
+  label: string;
+  commandRan: string;
+  outputDir: string;
+  fileCount: number;
+  archiveSizeBytes: number;
+  storagePath: string;
+  createdAt: string;
+}
+
 export type RealtimeServerMessage =
   | { type: 'connected'; clientId: string }
   | { type: 'task:created'; workspaceId: string; task: Task }
@@ -265,6 +320,8 @@ export type RealtimeServerMessage =
   | { type: 'deployment:updated'; workspaceId: string; deployment: Deployment }
   | { type: 'session:updated'; workspaceId: string; sessions: LiveSession[] }
   | { type: 'invitation:updated'; workspaceId: string; invitation: WorkspaceInvitation }
+  | { type: 'sync:pushed'; workspaceId: string; snapshot: ZeroGitSnapshot }
+  | { type: 'preview:published'; workspaceId: string; preview: TeamPreviewSnapshot }
   | {
       type: 'rtc:signal';
       workspaceId: string;

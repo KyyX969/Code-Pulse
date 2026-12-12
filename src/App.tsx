@@ -8,10 +8,13 @@ import {
   CheckCircle2,
   ExternalLink,
   FolderGit2,
+  FolderSync,
   GitBranch,
+  Globe,
   Home,
   Kanban,
   KeyRound,
+  Laptop,
   Layers,
   Lock,
   LogOut,
@@ -56,10 +59,14 @@ import {
   type ProjectManageSubTab,
 } from './components/ProjectManageView.tsx';
 import { TaskDiffModal } from './components/TaskDiffModal.tsx';
+import { TeamPreviewPanel } from './components/preview/TeamPreviewPanel.tsx';
+import { ZeroGitSyncPanel } from './components/sync/ZeroGitSyncPanel.tsx';
+import { useTauriEvents } from './hooks/useTauriEvents.ts';
 import { api } from './lib/api.ts';
 import { readStoredLocale, useLanguage } from './lib/i18nContext.ts';
 import { EASE_OUT_EXPO } from './lib/motion.ts';
 import { realtimeClient } from './lib/realtime.ts';
+import { isTauriRuntime } from './lib/tauriBridge.ts';
 
 interface ToastItem {
   id: string;
@@ -79,6 +86,8 @@ const CONSOLE_SECTION_LABELS: Record<ConsoleSection, { id: string; en: string }>
 
 const TAB_LABELS: Record<PaletteTab, { id: string; en: string }> = {
   board: { id: 'Papan Kanban', en: 'Kanban Board' },
+  sync: { id: 'Zero-Git Sync', en: 'Zero-Git Sync' },
+  preview: { id: 'Team Preview', en: 'Team Preview' },
   gatekeeper: { id: 'Gatekeeper & Webhook', en: 'Gatekeeper & Webhooks' },
   deployments: { id: 'Deployment Vercel', en: 'Vercel Deployments' },
   live: { id: 'Monitor Layar Langsung', en: 'Live Screen Monitor' },
@@ -182,7 +191,10 @@ export function App() {
   const [booting, setBooting] = useState(true);
   const [currentUser, setCurrentUser] = useState<PublicUser | null>(null);
   const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
-  const [authRoute, setAuthRoute] = useState<'login' | 'register' | null>(initialRoute.route);
+  const isDesktop = isTauriRuntime();
+  const [authRoute, setAuthRoute] = useState<'login' | 'register' | null>(
+    () => initialRoute.route || (isTauriRuntime() ? 'login' : null),
+  );
   const [authNoticeDesc, setAuthNoticeDesc] = useState<AuthNoticeDescriptor | null>(
     initialRoute.notice,
   );
@@ -661,8 +673,13 @@ export function App() {
     setTasks([]);
     setRepos([]);
     setIncomingInvitations([]);
-    navigateAuth(null);
+    navigateAuth(isDesktop ? 'login' : null);
   }
+
+  useTauriEvents({
+    currentUser,
+    activeWorkspaceId,
+  });
 
   const toastOverlay = (
     <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
@@ -942,6 +959,22 @@ export function App() {
               badge={activeWorkspace && tasks.length > 0 ? String(tasks.length) : undefined}
             />
             <SidebarItem
+              active={navScope === 'project' && activeTab === 'sync'}
+              onClick={() => openProjectTab('sync')}
+              icon={<FolderSync className="w-4 h-4" />}
+              label="Zero-Git Sync"
+              badge={isDesktop ? 'SHA-256' : undefined}
+              badgeTone="emerald"
+            />
+            <SidebarItem
+              active={navScope === 'project' && activeTab === 'preview'}
+              onClick={() => openProjectTab('preview')}
+              icon={<Globe className="w-4 h-4" />}
+              label="Team Preview"
+              badge={isDesktop ? 'IN-APP' : undefined}
+              badgeTone="cyan"
+            />
+            <SidebarItem
               active={navScope === 'project' && activeTab === 'gatekeeper'}
               onClick={() => openProjectTab('gatekeeper')}
               icon={<ShieldCheck className="w-4 h-4" />}
@@ -1105,7 +1138,17 @@ export function App() {
       </div>
 
       {/* Neutral Account Footer */}
-      <div className="p-3 border-t border-white/8 flex items-center justify-between gap-2 shrink-0">
+      <div className="p-3 border-t border-white/8 space-y-2 shrink-0">
+        {isDesktop && (
+          <div className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between text-[10px] font-mono text-emerald-300">
+            <span className="inline-flex items-center gap-1.5">
+              <Laptop className="w-3 h-3" />
+              <span>{L('Desktop & Tray Aktif', 'Desktop & Tray Active')}</span>
+            </span>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
             src={currentUser.avatarUrl}
@@ -1129,6 +1172,7 @@ export function App() {
         >
           <LogOut className="w-4 h-4" />
         </button>
+        </div>
       </div>
     </div>
   );
@@ -1350,6 +1394,23 @@ export function App() {
                     onCloseExternalCreate={() => setExternalCreateOpen(false)}
                     onTasksChange={setTasks}
                     onOpenTask={(t) => setSelectedTask(t)}
+                    onToast={pushToast}
+                  />
+                )}
+
+                {activeTab === 'sync' && (
+                  <ZeroGitSyncPanel
+                    key={`sync-${activeWorkspace.id}`}
+                    workspace={activeWorkspace}
+                    tasks={tasks}
+                    onToast={pushToast}
+                  />
+                )}
+
+                {activeTab === 'preview' && (
+                  <TeamPreviewPanel
+                    key={`preview-${activeWorkspace.id}`}
+                    workspace={activeWorkspace}
                     onToast={pushToast}
                   />
                 )}

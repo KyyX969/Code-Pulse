@@ -9,7 +9,9 @@ import { authRouter } from './routes/auth.js';
 import { deploymentsRouter } from './routes/deployments.js';
 import { gatekeeperRouter } from './routes/gatekeeper.js';
 import { invitationsRouter } from './routes/invitations.js';
+import { previewsRouter } from './routes/previews.js';
 import { sessionsRouter } from './routes/sessions.js';
+import { syncRouter } from './routes/sync.js';
 import { tasksRouter } from './routes/tasks.js';
 import { webhooksRouter } from './routes/webhooks.js';
 import { workspacesRouter } from './routes/workspaces.js';
@@ -30,6 +32,11 @@ export function createApp() {
           !origin ||
           origin === config.appUrl ||
           origin === config.apiPublicUrl ||
+          origin === 'http://tauri.localhost' ||
+          origin === 'https://tauri.localhost' ||
+          origin === 'tauri://localhost' ||
+          origin === 'http://localhost:5173' ||
+          origin === 'http://localhost:1420' ||
           origin.endsWith('.vercel.app')
         ) {
           callback(null, true);
@@ -38,12 +45,13 @@ export function createApp() {
         callback(null, false);
       },
       credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization'],
     }),
   );
 
   app.use(
     express.json({
-      limit: '2mb',
+      limit: '15mb',
       verify: (req, _res, buf) => {
         (req as Request).rawBody = buf;
       },
@@ -68,6 +76,8 @@ export function createApp() {
   app.use('/api/workspaces/:workspaceId/gatekeeper', gatekeeperRouter);
   app.use('/api/workspaces/:workspaceId/deployments', deploymentsRouter);
   app.use('/api/workspaces/:workspaceId/sessions', sessionsRouter);
+  app.use('/api/workspaces/:workspaceId/sync', syncRouter);
+  app.use('/api/workspaces/:workspaceId/previews', previewsRouter);
   app.use('/api/webhooks', webhooksRouter);
 
   // Serve built frontend in non-Vercel Node production if dist/ exists

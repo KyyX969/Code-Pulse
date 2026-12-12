@@ -44,6 +44,7 @@ import type {
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import { useLanguage } from '../lib/i18nContext.ts';
+import { realtimeClient } from '../lib/realtime.ts';
 
 interface KanbanBoardProps {
   workspace: Workspace;
@@ -214,6 +215,11 @@ export function KanbanBoard({
         status: targetStatus,
       });
       onTasksChange(updatedList.map((t) => (t.id === saved.id ? saved : t)));
+      realtimeClient.broadcastWorkspaceEvent(workspace.id, {
+        type: 'task:updated',
+        workspaceId: workspace.id,
+        task: saved,
+      });
     } catch (err) {
       onTasksChange(tasks);
       onToast('error', err instanceof Error ? err.message : L('Gagal memindahkan tugas', 'Failed to move task'));
@@ -907,6 +913,11 @@ function CreateTaskModal({
         status,
         assigneeId: assigneeId || null,
         branchName: branchName.trim() || undefined,
+      });
+      realtimeClient.broadcastWorkspaceEvent(workspace.id, {
+        type: 'task:created',
+        workspaceId: workspace.id,
+        task,
       });
       onCreated(task);
     } catch (err) {

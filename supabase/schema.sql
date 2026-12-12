@@ -141,6 +141,35 @@ CREATE TABLE IF NOT EXISTS public.workspace_invitations (
   responded_at TIMESTAMPTZ
 );
 
+-- 9. Zero-Git File Snapshots (SHA-256 Local Sync Manifests)
+CREATE TABLE IF NOT EXISTS public.zero_git_snapshots (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id UUID NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+  author_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  message TEXT NOT NULL DEFAULT '',
+  task_code TEXT,
+  manifest JSONB NOT NULL DEFAULT '[]'::jsonb,
+  changed_count INTEGER NOT NULL DEFAULT 0,
+  total_size_bytes BIGINT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 10. In-App Team Snapshot Previews (.zip Archives in Supabase Storage)
+CREATE TABLE IF NOT EXISTS public.team_previews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id UUID NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+  author_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  label TEXT NOT NULL DEFAULT '',
+  command_ran TEXT NOT NULL DEFAULT 'npm run build',
+  output_dir TEXT NOT NULL DEFAULT 'dist',
+  file_count INTEGER NOT NULL DEFAULT 0,
+  archive_size_bytes BIGINT NOT NULL DEFAULT 0,
+  storage_path TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Indexes for fast lookups
 CREATE INDEX IF NOT EXISTS idx_tasks_workspace_status ON public.tasks (workspace_id, status, position);
 CREATE INDEX IF NOT EXISTS idx_tasks_code ON public.tasks (workspace_id, task_code);
@@ -149,6 +178,8 @@ CREATE INDEX IF NOT EXISTS idx_deployments_workspace ON public.deployments (work
 CREATE INDEX IF NOT EXISTS idx_live_sessions_active ON public.live_sessions (workspace_id, is_active);
 CREATE INDEX IF NOT EXISTS idx_workspace_invitations_workspace ON public.workspace_invitations (workspace_id, status);
 CREATE INDEX IF NOT EXISTS idx_workspace_invitations_code ON public.workspace_invitations (invite_code);
+CREATE INDEX IF NOT EXISTS idx_zero_git_snapshots_workspace ON public.zero_git_snapshots (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_team_previews_workspace ON public.team_previews (workspace_id, created_at DESC);
 
 -- Updated_at trigger helper
 CREATE OR REPLACE FUNCTION public.set_updated_at()
@@ -177,6 +208,8 @@ ALTER TABLE public.webhook_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.deployments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.live_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workspace_invitations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.zero_git_snapshots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.team_previews ENABLE ROW LEVEL SECURITY;
 
 -- Public read policies for Supabase Realtime subscriptions on board/deployment/live state
 -- Note: Sensitive token columns live on public.users which should not be exposed to anon reads.
