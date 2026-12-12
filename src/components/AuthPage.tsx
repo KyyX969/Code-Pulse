@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
   Info,
   Laptop,
@@ -33,7 +32,6 @@ interface AuthPageProps {
   onCapabilitiesLoaded?: (caps: SystemCapabilities) => void;
   onSwitchMode: (mode: 'login' | 'register') => void;
   onAuthenticated: (user: PublicUser, isNewAccount: boolean) => void;
-  onBackToLanding: () => void;
 }
 
 export function AuthPage({
@@ -43,7 +41,6 @@ export function AuthPage({
   onCapabilitiesLoaded,
   onSwitchMode,
   onAuthenticated,
-  onBackToLanding,
 }: AuthPageProps) {
   const { L } = useLanguage();
   const [email, setEmail] = useState('');
@@ -193,14 +190,10 @@ export function AuthPage({
 
       {/* Minimal Top Bar */}
       <header className="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onBackToLanding}
-          className="inline-flex items-center gap-2.5 text-left cursor-pointer group"
-        >
+        <div className="inline-flex items-center gap-2.5 text-left">
           <CodePulseLogo size="md" />
           <span className="font-bold tracking-tight text-white text-base">CodePulse</span>
-        </button>
+        </div>
 
         <div className="flex items-center gap-2.5">
           {isDesktop && (
@@ -210,14 +203,6 @@ export function AuthPage({
             </span>
           )}
           <LanguageToggle />
-          <button
-            type="button"
-            onClick={onBackToLanding}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 hover:bg-white/[0.05] text-xs font-medium text-zinc-300 transition cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>{L('Kembali ke Ringkasan', 'Back to Overview')}</span>
-          </button>
         </div>
       </header>
 
@@ -332,68 +317,72 @@ export function AuthPage({
               )}
             </AnimatePresence>
 
-            {/* Intent-Specific GitHub OAuth CTA */}
-            <div className="space-y-1.5">
-              {!isDesktop && capabilities?.githubOAuthConfigured ? (
-                <a
-                  href={githubHref}
-                  className={`w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border font-semibold text-xs transition ${
-                    mode === 'register'
-                      ? 'bg-zinc-900 hover:bg-zinc-800 border-indigo-500/35 text-white shadow-[0_0_24px_-8px_rgba(99,102,241,0.45)]'
-                      : 'bg-zinc-900 hover:bg-zinc-800 border-white/12 text-zinc-100'
-                  }`}
-                >
-                  <GitHubIcon className="w-4 h-4" />
-                  <span>
-                    {mode === 'login'
-                      ? L('Masuk dengan GitHub', 'Sign in with GitHub')
-                      : L('Daftar dengan GitHub', 'Sign up with GitHub')}
-                  </span>
-                  {mode === 'register' && (
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
-                      {L('Tercepat', 'Fastest')}
-                    </span>
+            {/* Intent-Specific GitHub OAuth CTA (Web only; Desktop opens directly into Email & Password) */}
+            {!isDesktop && (
+              <>
+                <div className="space-y-1.5">
+                  {capabilities?.githubOAuthConfigured ? (
+                    <a
+                      href={githubHref}
+                      className={`w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border font-semibold text-xs transition ${
+                        mode === 'register'
+                          ? 'bg-zinc-900 hover:bg-zinc-800 border-indigo-500/35 text-white shadow-[0_0_24px_-8px_rgba(99,102,241,0.45)]'
+                          : 'bg-zinc-900 hover:bg-zinc-800 border-white/12 text-zinc-100'
+                      }`}
+                    >
+                      <GitHubIcon className="w-4 h-4" />
+                      <span>
+                        {mode === 'login'
+                          ? L('Masuk dengan GitHub', 'Sign in with GitHub')
+                          : L('Daftar dengan GitHub', 'Sign up with GitHub')}
+                      </span>
+                      {mode === 'register' && (
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                          {L('Tercepat', 'Fastest')}
+                        </span>
+                      )}
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={checkingGithub}
+                      onClick={() => void handleGitHubCheckAndRedirect()}
+                      className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-zinc-900/70 hover:bg-zinc-900 border border-white/10 text-zinc-300 font-medium text-xs transition cursor-pointer disabled:opacity-50"
+                    >
+                      <GitHubIcon className="w-4 h-4" />
+                      <span>
+                        {checkingGithub
+                          ? L('Menghubungkan ke GitHub...', 'Connecting to GitHub...')
+                          : mode === 'login'
+                            ? L('Masuk dengan GitHub', 'Sign in with GitHub')
+                            : L('Daftar dengan GitHub', 'Sign up with GitHub')}
+                      </span>
+                    </button>
                   )}
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  disabled={checkingGithub}
-                  onClick={() => void handleGitHubCheckAndRedirect()}
-                  className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-zinc-900/70 hover:bg-zinc-900 border border-white/10 text-zinc-300 font-medium text-xs transition cursor-pointer disabled:opacity-50"
-                >
-                  <GitHubIcon className="w-4 h-4" />
-                  <span>
-                    {checkingGithub
-                      ? L('Menghubungkan ke GitHub...', 'Connecting to GitHub...')
-                      : mode === 'login'
-                        ? L('Masuk dengan GitHub', 'Sign in with GitHub')
-                        : L('Daftar dengan GitHub', 'Sign up with GitHub')}
-                  </span>
-                </button>
-              )}
-              <p className="text-[11px] text-zinc-500 text-center">
-                {mode === 'login'
-                  ? L(
-                      'Untuk akun CodePulse yang sudah terhubung dengan GitHub.',
-                      'For existing CodePulse accounts linked to GitHub.',
-                    )
-                  : L(
-                      'Membuat akun baru dengan sinkronisasi repository langsung & membuka onboarding.',
-                      'Creates a new account with live repo sync & launches onboarding.',
-                    )}
-              </p>
-            </div>
+                  <p className="text-[11px] text-zinc-500 text-center">
+                    {mode === 'login'
+                      ? L(
+                          'Untuk akun CodePulse yang sudah terhubung dengan GitHub.',
+                          'For existing CodePulse accounts linked to GitHub.',
+                        )
+                      : L(
+                          'Membuat akun baru dengan sinkronisasi repository langsung & membuka onboarding.',
+                          'Creates a new account with live repo sync & launches onboarding.',
+                        )}
+                  </p>
+                </div>
 
-            <div className="relative flex items-center">
-              <div className="flex-grow border-t border-white/10" />
-              <span className="px-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold">
-                {mode === 'login'
-                  ? L('Atau masuk dengan email', 'Or sign in with email')
-                  : L('Atau daftar dengan email', 'Or register with email')}
-              </span>
-              <div className="flex-grow border-t border-white/10" />
-            </div>
+                <div className="relative flex items-center">
+                  <div className="flex-grow border-t border-white/10" />
+                  <span className="px-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold">
+                    {mode === 'login'
+                      ? L('Atau masuk dengan email', 'Or sign in with email')
+                      : L('Atau daftar dengan email', 'Or register with email')}
+                  </span>
+                  <div className="flex-grow border-t border-white/10" />
+                </div>
+              </>
+            )}
 
             <AnimatePresence mode="wait" initial={false}>
               {mode === 'login' ? (

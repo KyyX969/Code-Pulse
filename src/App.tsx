@@ -49,7 +49,6 @@ import { type ConsoleSection, ConsoleViewRouter } from './components/ConsoleView
 import { DeploymentsPanel } from './components/DeploymentsPanel.tsx';
 import { GatekeeperCenter } from './components/GatekeeperCenter.tsx';
 import { KanbanBoard } from './components/KanbanBoard.tsx';
-import { LandingPage } from './components/LandingPage.tsx';
 import { LanguageToggle } from './components/LanguageToggle.tsx';
 import { LiveMonitorPanel } from './components/LiveMonitorPanel.tsx';
 import { CodePulseSplashLoader, WorkspaceViewSkeleton } from './components/LoadingUI.tsx';
@@ -119,10 +118,10 @@ type AuthNoticeDescriptor =
   | { kind: 'auth_error'; code: string };
 
 function readInitialAuthRoute(): {
-  route: 'login' | 'register' | null;
+  route: 'login' | 'register';
   notice: AuthNoticeDescriptor | null;
 } {
-  if (typeof window === 'undefined') return { route: null, notice: null };
+  if (typeof window === 'undefined') return { route: 'login', notice: null };
   const params = new URLSearchParams(window.location.search);
   const authError = params.get('auth_error');
   const authMode = params.get('auth_mode');
@@ -152,11 +151,10 @@ function readInitialAuthRoute(): {
       notice: { kind: 'auth_error', code: authError },
     };
   }
-  if (window.location.pathname === '/login') return { route: 'login', notice: null };
   if (window.location.pathname === '/signup' || window.location.pathname === '/register') {
     return { route: 'register', notice: null };
   }
-  return { route: null, notice: null };
+  return { route: 'login', notice: null };
 }
 
 const PENDING_INVITE_STORAGE_KEY = 'cp_pending_invite_code';
@@ -192,9 +190,7 @@ export function App() {
   const [currentUser, setCurrentUser] = useState<PublicUser | null>(null);
   const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
   const isDesktop = isTauriRuntime();
-  const [authRoute, setAuthRoute] = useState<'login' | 'register' | null>(
-    () => initialRoute.route || (isTauriRuntime() ? 'login' : null),
-  );
+  const [authRoute, setAuthRoute] = useState<'login' | 'register'>(() => initialRoute.route);
   const [authNoticeDesc, setAuthNoticeDesc] = useState<AuthNoticeDescriptor | null>(
     initialRoute.notice,
   );
@@ -641,21 +637,20 @@ export function App() {
 
   useEffect(() => {
     function onPopState() {
-      if (window.location.pathname === '/login') setAuthRoute('login');
-      else if (window.location.pathname === '/signup' || window.location.pathname === '/register') {
+      if (window.location.pathname === '/signup' || window.location.pathname === '/register') {
         setAuthRoute('register');
       } else {
-        setAuthRoute(null);
+        setAuthRoute('login');
       }
     }
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  function navigateAuth(mode: 'login' | 'register' | null) {
+  function navigateAuth(mode: 'login' | 'register') {
     setAuthNoticeDesc(null);
     setAuthRoute(mode);
-    const nextPath = mode === 'login' ? '/login' : mode === 'register' ? '/signup' : '/';
+    const nextPath = mode === 'register' ? '/signup' : '/login';
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
     }
@@ -673,7 +668,7 @@ export function App() {
     setTasks([]);
     setRepos([]);
     setIncomingInvitations([]);
-    navigateAuth(isDesktop ? 'login' : null);
+    navigateAuth('login');
   }
 
   useTauriEvents({
@@ -725,7 +720,7 @@ export function App() {
     return <CodePulseSplashLoader />;
   }
 
-  if (!currentUser && authRoute) {
+  if (!currentUser) {
     return (
       <AuthPage
         mode={authRoute}
@@ -737,7 +732,7 @@ export function App() {
           setNavScope('console');
           setConsoleSection(pendingInviteCode ? 'invitations' : 'home');
           setCurrentUser(user);
-          setAuthRoute(null);
+          setAuthRoute('login');
           setAuthNoticeDesc(null);
           setShowOnboarding(isNewAccount);
           if (window.location.pathname !== '/') {
@@ -745,16 +740,6 @@ export function App() {
           }
           void loadAuthenticatedState();
         }}
-        onBackToLanding={() => navigateAuth(null)}
-      />
-    );
-  }
-
-  if (!currentUser) {
-    return (
-      <LandingPage
-        currentUser={null}
-        onOpenAuth={(mode = 'login') => navigateAuth(mode)}
       />
     );
   }
