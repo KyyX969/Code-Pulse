@@ -22,6 +22,7 @@ import {
   Menu,
   Monitor,
   Plus,
+  RefreshCw,
   Rocket,
   Search,
   ShieldCheck,
@@ -53,6 +54,7 @@ import { LanguageToggle } from './components/LanguageToggle.tsx';
 import { LiveMonitorPanel } from './components/LiveMonitorPanel.tsx';
 import { CodePulseSplashLoader, WorkspaceViewSkeleton } from './components/LoadingUI.tsx';
 import { OnboardingView } from './components/OnboardingView.tsx';
+import { OtaUpdateBanner } from './components/OtaUpdateBanner.tsx';
 import {
   ProjectManageView,
   type ProjectManageSubTab,
@@ -60,6 +62,7 @@ import {
 import { TaskDiffModal } from './components/TaskDiffModal.tsx';
 import { TeamPreviewPanel } from './components/preview/TeamPreviewPanel.tsx';
 import { ZeroGitSyncPanel } from './components/sync/ZeroGitSyncPanel.tsx';
+import { useAutoOtaUpdate } from './hooks/useAutoOtaUpdate.ts';
 import { useTauriEvents } from './hooks/useTauriEvents.ts';
 import { api } from './lib/api.ts';
 import { readStoredLocale, useLanguage } from './lib/i18nContext.ts';
@@ -671,6 +674,8 @@ export function App() {
     navigateAuth('login');
   }
 
+  const ota = useAutoOtaUpdate();
+
   useTauriEvents({
     currentUser,
     activeWorkspaceId,
@@ -722,25 +727,29 @@ export function App() {
 
   if (!currentUser) {
     return (
-      <AuthPage
-        mode={authRoute}
-        initialNotice={authInitialNotice}
-        capabilities={capabilities}
-        onCapabilitiesLoaded={setCapabilities}
-        onSwitchMode={(nextMode) => navigateAuth(nextMode)}
-        onAuthenticated={(user, isNewAccount) => {
-          setNavScope('console');
-          setConsoleSection(pendingInviteCode ? 'invitations' : 'home');
-          setCurrentUser(user);
-          setAuthRoute('login');
-          setAuthNoticeDesc(null);
-          setShowOnboarding(isNewAccount);
-          if (window.location.pathname !== '/') {
-            window.history.replaceState({}, '', '/');
-          }
-          void loadAuthenticatedState();
-        }}
-      />
+      <>
+        <AuthPage
+          mode={authRoute}
+          initialNotice={authInitialNotice}
+          capabilities={capabilities}
+          ota={ota}
+          onCapabilitiesLoaded={setCapabilities}
+          onSwitchMode={(nextMode) => navigateAuth(nextMode)}
+          onAuthenticated={(user, isNewAccount) => {
+            setNavScope('console');
+            setConsoleSection(pendingInviteCode ? 'invitations' : 'home');
+            setCurrentUser(user);
+            setAuthRoute('login');
+            setAuthNoticeDesc(null);
+            setShowOnboarding(isNewAccount);
+            if (window.location.pathname !== '/') {
+              window.history.replaceState({}, '', '/');
+            }
+            void loadAuthenticatedState();
+          }}
+        />
+        <OtaUpdateBanner ota={ota} />
+      </>
     );
   }
 
@@ -780,6 +789,7 @@ export function App() {
           }}
           onToast={pushToast}
         />
+        <OtaUpdateBanner ota={ota} />
         {toastOverlay}
       </>
     );
@@ -1125,12 +1135,28 @@ export function App() {
       {/* Neutral Account Footer */}
       <div className="p-3 border-t border-white/8 space-y-2 shrink-0">
         {isDesktop && (
-          <div className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between text-[10px] font-mono text-emerald-300">
-            <span className="inline-flex items-center gap-1.5">
-              <Laptop className="w-3 h-3" />
-              <span>{L('Desktop & Tray Aktif', 'Desktop & Tray Active')}</span>
+          <div className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between gap-2 text-[10px] font-mono text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Laptop className="w-3 h-3 shrink-0" />
+              <span className="truncate">
+                {ota.otaStatus
+                  ? `${ota.otaStatus.source === 'ota' ? 'OTA' : 'Tray'} • ${ota.otaStatus.activeHash.slice(0, 7)}`
+                  : L('Desktop & Tray Aktif', 'Desktop & Tray Active')}
+              </span>
             </span>
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <button
+              type="button"
+              disabled={ota.checking}
+              onClick={async () => {
+                const feedback = await ota.checkNow(true);
+                if (feedback) pushToast(feedback.tone, feedback.message);
+              }}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 transition cursor-pointer shrink-0 disabled:opacity-50"
+              title={L('Cek pembaruan OTA tanpa install .exe', 'Check OTA update without .exe')}
+            >
+              <RefreshCw className={`w-2.5 h-2.5 ${ota.checking ? 'animate-spin' : ''}`} />
+              <span>{ota.checking ? '...' : L('Update', 'Update')}</span>
+            </button>
           </div>
         )}
         <div className="flex items-center justify-between gap-2">
@@ -1525,7 +1551,8 @@ export function App() {
         />
       )}
 
-      {/* Toast Stack */}
+      {/* Toast Stack & OTA Update Prompt */}
+      <OtaUpdateBanner ota={ota} />
       {toastOverlay}
     </div>
   );

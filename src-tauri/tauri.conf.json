@@ -13,7 +13,9 @@
     "windows": [
       {
         "label": "main",
-        "title": "CodePulse Desktop — Zero-Git Collaborative Workspace",
+        "title": "CodePulse Desktop",
+        "create": false,
+        "backgroundColor": "#07080c",
         "width": 1360,
         "height": 860,
         "minWidth": 1024,

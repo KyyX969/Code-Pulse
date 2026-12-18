@@ -35,6 +35,26 @@ export interface DesktopRuntimeInfo {
   cache_dir: string;
 }
 
+export interface OtaStatusInfo {
+  source: string;
+  nativeVersion: string;
+  activeHash: string;
+  builtAt: string;
+  fileCount: number;
+  otaDir: string;
+}
+
+export interface OtaCheckResult {
+  status: 'updated' | 'up_to_date' | 'native_update_required' | 'busy' | string;
+  source: string;
+  activeHash: string;
+  latestHash: string;
+  builtAt: string;
+  filesDownloaded: number;
+  totalBytes: number;
+  message: string;
+}
+
 export function isTauriRuntime(): boolean {
   if (typeof window === 'undefined') return false;
   return '__TAURI_INTERNALS__' in window || '__TAURI__' in window;
@@ -130,5 +150,27 @@ export async function sendNativeToast(title: string, body: string): Promise<void
 export async function getDesktopInfo(): Promise<DesktopRuntimeInfo | null> {
   if (!isTauriRuntime()) return null;
   return invoke<DesktopRuntimeInfo>('get_desktop_info');
+}
+
+export async function getOtaStatus(): Promise<OtaStatusInfo | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<OtaStatusInfo>('get_ota_status');
+}
+
+export async function checkOtaUpdate(baseUrl?: string): Promise<OtaCheckResult | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<OtaCheckResult>('check_ota_update', {
+    baseUrl: baseUrl?.trim() || null,
+  });
+}
+
+export async function clearOtaCache(): Promise<OtaStatusInfo | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<OtaStatusInfo>('clear_ota_cache_cmd');
+}
+
+export async function restartDesktopApp(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>('restart_desktop_app');
 }
 

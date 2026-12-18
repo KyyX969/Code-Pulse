@@ -7,12 +7,14 @@ import {
   Laptop,
   Lock,
   Mail,
+  RefreshCw,
   Server,
   ShieldCheck,
   Sparkles,
   User,
 } from 'lucide-react';
 import type { PublicUser, SystemCapabilities } from '../../shared/types.ts';
+import type { AutoOtaState } from '../hooks/useAutoOtaUpdate.ts';
 import { api, getApiBaseUrl, resolveApiUrl, setApiBaseUrl } from '../lib/api.ts';
 import { useLanguage } from '../lib/i18nContext.ts';
 import { isTauriRuntime } from '../lib/tauriBridge.ts';
@@ -29,6 +31,7 @@ interface AuthPageProps {
   mode: 'login' | 'register';
   initialNotice?: AuthNotice | null;
   capabilities: SystemCapabilities | null;
+  ota?: AutoOtaState;
   onCapabilitiesLoaded?: (caps: SystemCapabilities) => void;
   onSwitchMode: (mode: 'login' | 'register') => void;
   onAuthenticated: (user: PublicUser, isNewAccount: boolean) => void;
@@ -38,6 +41,7 @@ export function AuthPage({
   mode,
   initialNotice = null,
   capabilities,
+  ota,
   onCapabilitiesLoaded,
   onSwitchMode,
   onAuthenticated,
@@ -565,16 +569,52 @@ export function AuthPage({
 
             {isDesktop && (
               <div className="pt-2 border-t border-white/[0.06] space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setShowServerConfig((prev) => !prev)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 text-[11px] font-mono text-zinc-500 hover:text-zinc-300 transition cursor-pointer"
-                >
-                  <Server className="w-3 h-3 text-cyan-400" />
-                  <span>
-                    API Server: {getApiBaseUrl() || 'https://opensource-codepulse.vercel.app'}
-                  </span>
-                </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                  <button
+                    type="button"
+                    onClick={() => setShowServerConfig((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 text-zinc-500 hover:text-zinc-300 transition cursor-pointer truncate max-w-[260px]"
+                  >
+                    <Server className="w-3 h-3 text-cyan-400 shrink-0" />
+                    <span className="truncate">
+                      {getApiBaseUrl() || 'https://opensource-codepulse.vercel.app'}
+                    </span>
+                  </button>
+
+                  {ota && (
+                    <button
+                      type="button"
+                      disabled={ota.checking}
+                      onClick={() => void ota.checkNow(true)}
+                      className="inline-flex items-center gap-1 text-emerald-300/90 hover:text-emerald-200 transition cursor-pointer disabled:opacity-50"
+                      title={L('Periksa pembaruan UI tanpa installer .exe', 'Check UI updates without .exe')}
+                    >
+                      <RefreshCw className={`w-3 h-3 ${ota.checking ? 'animate-spin' : ''}`} />
+                      <span>
+                        {ota.checking
+                          ? L('Mengecek...', 'Checking...')
+                          : ota.otaStatus
+                            ? `${ota.otaStatus.source === 'ota' ? 'OTA' : 'v' + ota.otaStatus.nativeVersion} • ${ota.otaStatus.activeHash.slice(0, 7)}`
+                            : L('Cek Update', 'Check Update')}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {ota?.lastFeedback && (
+                  <div
+                    className={`px-2.5 py-1.5 rounded-lg border text-[11px] ${
+                      ota.lastFeedback.tone === 'error'
+                        ? 'bg-rose-500/10 border-rose-500/25 text-rose-300'
+                        : ota.lastFeedback.tone === 'success'
+                          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
+                          : 'bg-cyan-500/10 border-cyan-500/25 text-cyan-200'
+                    }`}
+                  >
+                    {ota.lastFeedback.message}
+                  </div>
+                )}
+
                 {showServerConfig && (
                   <div className="p-2.5 rounded-xl bg-zinc-950/90 border border-white/10 space-y-2">
                     <input

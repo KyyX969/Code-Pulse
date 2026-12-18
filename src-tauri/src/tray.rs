@@ -4,28 +4,45 @@ use tauri::{
     AppHandle, Manager, Runtime,
 };
 
+pub fn show_and_focus_main_window<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let show_i = MenuItem::with_id(app, "show", "Buka CodePulse", true, None::<&str>)?;
+    let reload_i = MenuItem::with_id(
+        app,
+        "reload_ui",
+        "Muat Ulang UI (Terapkan OTA)",
+        true,
+        None::<&str>,
+    )?;
     let status_i = MenuItem::with_id(
         app,
         "status",
-        "Mode: Zero-Git Sync & Tray Aktif",
+        "Mode: Single-Instance & OTA Aktif",
         false,
         None::<&str>,
     )?;
     let quit_i = MenuItem::with_id(app, "quit", "Keluar Aplikasi", true, None::<&str>)?;
 
-    let menu = Menu::with_items(app, &[&show_i, &status_i, &quit_i])?;
+    let menu = Menu::with_items(app, &[&show_i, &reload_i, &status_i, &quit_i])?;
 
-    let mut builder = TrayIconBuilder::new()
+    let mut builder = TrayIconBuilder::with_id("main-tray")
         .menu(&menu)
         .tooltip("CodePulse Desktop — Collaborative Workspace")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
+                show_and_focus_main_window(app);
+            }
+            "reload_ui" => {
                 if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.unminimize();
-                    let _ = window.show();
-                    let _ = window.set_focus();
+                    let _ = window.eval("window.location.reload()");
+                    show_and_focus_main_window(app);
                 }
             }
             "quit" => app.exit(0),
@@ -38,12 +55,7 @@ pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
                 ..
             } = event
             {
-                let app = tray.app_handle();
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.unminimize();
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                }
+                show_and_focus_main_window(tray.app_handle());
             }
         });
 
