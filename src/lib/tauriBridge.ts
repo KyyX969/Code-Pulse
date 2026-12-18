@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import type {
   FileManifestEntry,
@@ -172,5 +173,18 @@ export async function clearOtaCache(): Promise<OtaStatusInfo | null> {
 export async function restartDesktopApp(): Promise<void> {
   if (!isTauriRuntime()) return;
   await invoke<void>('restart_desktop_app');
+}
+
+export async function isWindowFullscreen(): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  return getCurrentWindow().isFullscreen();
+}
+
+export async function toggleWindowFullscreen(): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  const win = getCurrentWindow();
+  const next = !(await win.isFullscreen());
+  await win.setFullscreen(next);
+  return next;
 }
 

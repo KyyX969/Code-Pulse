@@ -16,12 +16,13 @@
         "title": "CodePulse Desktop",
         "create": false,
         "backgroundColor": "#07080c",
-        "width": 1360,
-        "height": 860,
+        "width": 1240,
+        "height": 700,
         "minWidth": 1024,
-        "minHeight": 680,
+        "minHeight": 640,
+        "center": true,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": true
       }
     ],
     "security": {

@@ -7,17 +7,19 @@ import {
   Laptop,
   Lock,
   Mail,
-  RefreshCw,
-  Server,
+  Maximize2,
+  Minimize2,
   ShieldCheck,
   Sparkles,
   User,
 } from 'lucide-react';
 import type { PublicUser, SystemCapabilities } from '../../shared/types.ts';
-import type { AutoOtaState } from '../hooks/useAutoOtaUpdate.ts';
-import { api, getApiBaseUrl, resolveApiUrl, setApiBaseUrl } from '../lib/api.ts';
+import { api, resolveApiUrl } from '../lib/api.ts';
 import { useLanguage } from '../lib/i18nContext.ts';
-import { isTauriRuntime } from '../lib/tauriBridge.ts';
+import {
+  isTauriRuntime,
+  toggleWindowFullscreen,
+} from '../lib/tauriBridge.ts';
 import { CodePulseLogo } from './CodePulseLogo.tsx';
 import { GitHubIcon } from './GitHubIcon.tsx';
 import { LanguageToggle } from './LanguageToggle.tsx';
@@ -31,7 +33,8 @@ interface AuthPageProps {
   mode: 'login' | 'register';
   initialNotice?: AuthNotice | null;
   capabilities: SystemCapabilities | null;
-  ota?: AutoOtaState;
+  fullscreen?: boolean;
+  onToggleFullscreen?: () => void;
   onCapabilitiesLoaded?: (caps: SystemCapabilities) => void;
   onSwitchMode: (mode: 'login' | 'register') => void;
   onAuthenticated: (user: PublicUser, isNewAccount: boolean) => void;
@@ -41,7 +44,8 @@ export function AuthPage({
   mode,
   initialNotice = null,
   capabilities,
-  ota,
+  fullscreen = false,
+  onToggleFullscreen,
   onCapabilitiesLoaded,
   onSwitchMode,
   onAuthenticated,
@@ -55,8 +59,6 @@ export function AuthPage({
   const [checkingGithub, setCheckingGithub] = useState(false);
   const [notice, setNotice] = useState<AuthNotice | null>(initialNotice);
   const isDesktop = isTauriRuntime();
-  const [showServerConfig, setShowServerConfig] = useState(false);
-  const [serverUrlInput, setServerUrlInput] = useState(() => getApiBaseUrl());
 
   useEffect(() => {
     if (capabilities !== null) return;
@@ -193,13 +195,13 @@ export function AuthPage({
       </div>
 
       {/* Minimal Top Bar */}
-      <header className="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <header className="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
         <div className="inline-flex items-center gap-2.5 text-left">
           <CodePulseLogo size="md" />
           <span className="font-bold tracking-tight text-white text-base">CodePulse</span>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {isDesktop && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-[11px] font-mono text-emerald-300">
               <Laptop className="w-3.5 h-3.5" />
@@ -207,16 +209,33 @@ export function AuthPage({
             </span>
           )}
           <LanguageToggle />
+          {isDesktop && (
+            <button
+              type="button"
+              onClick={() => {
+                if (onToggleFullscreen) onToggleFullscreen();
+                else void toggleWindowFullscreen();
+              }}
+              className="p-2 rounded-xl border border-white/10 bg-zinc-900/70 hover:bg-zinc-800 text-zinc-300 hover:text-white transition cursor-pointer"
+              title={
+                fullscreen
+                  ? L('Keluar Layar Penuh (F11)', 'Exit Fullscreen (F11)')
+                  : L('Mode Layar Penuh (F11)', 'Fullscreen (F11)')
+              }
+            >
+              {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+          )}
         </div>
       </header>
 
       {/* Centered Auth Card */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-8">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-4">
         <motion.div
           initial={{ opacity: 0, y: 18, scale: 0.985 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full max-w-[440px] space-y-5"
+          className="w-full max-w-[440px] space-y-4"
         >
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
@@ -260,7 +279,7 @@ export function AuthPage({
             </motion.div>
           </AnimatePresence>
 
-          <div className="cp-panel rounded-2xl p-6 sm:p-7 space-y-5">
+          <div className="cp-panel rounded-2xl p-5 sm:p-6 space-y-4">
             {/* Explicit Mode Switcher */}
             <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-950/90 border border-white/8">
               <button
@@ -566,103 +585,6 @@ export function AuthPage({
                 </>
               )}
             </div>
-
-            {isDesktop && (
-              <div className="pt-2 border-t border-white/[0.06] space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-                  <button
-                    type="button"
-                    onClick={() => setShowServerConfig((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 text-zinc-500 hover:text-zinc-300 transition cursor-pointer truncate max-w-[260px]"
-                  >
-                    <Server className="w-3 h-3 text-cyan-400 shrink-0" />
-                    <span className="truncate">
-                      {getApiBaseUrl() || 'https://opensource-codepulse.vercel.app'}
-                    </span>
-                  </button>
-
-                  {ota && (
-                    <button
-                      type="button"
-                      disabled={ota.checking}
-                      onClick={() => void ota.checkNow(true)}
-                      className="inline-flex items-center gap-1 text-emerald-300/90 hover:text-emerald-200 transition cursor-pointer disabled:opacity-50"
-                      title={L('Periksa pembaruan UI tanpa installer .exe', 'Check UI updates without .exe')}
-                    >
-                      <RefreshCw className={`w-3 h-3 ${ota.checking ? 'animate-spin' : ''}`} />
-                      <span>
-                        {ota.checking
-                          ? L('Mengecek...', 'Checking...')
-                          : ota.otaStatus
-                            ? `${ota.otaStatus.source === 'ota' ? 'OTA' : 'v' + ota.otaStatus.nativeVersion} • ${ota.otaStatus.activeHash.slice(0, 7)}`
-                            : L('Cek Update', 'Check Update')}
-                      </span>
-                    </button>
-                  )}
-                </div>
-
-                {ota?.lastFeedback && (
-                  <div
-                    className={`px-2.5 py-1.5 rounded-lg border text-[11px] ${
-                      ota.lastFeedback.tone === 'error'
-                        ? 'bg-rose-500/10 border-rose-500/25 text-rose-300'
-                        : ota.lastFeedback.tone === 'success'
-                          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
-                          : 'bg-cyan-500/10 border-cyan-500/25 text-cyan-200'
-                    }`}
-                  >
-                    {ota.lastFeedback.message}
-                  </div>
-                )}
-
-                {showServerConfig && (
-                  <div className="p-2.5 rounded-xl bg-zinc-950/90 border border-white/10 space-y-2">
-                    <input
-                      type="url"
-                      value={serverUrlInput}
-                      onChange={(e) => setServerUrlInput(e.target.value)}
-                      placeholder="https://opensource-codepulse.vercel.app"
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-white/10 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-cyan-500"
-                    />
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setServerUrlInput('https://opensource-codepulse.vercel.app')}
-                          className="px-2 py-1 rounded bg-zinc-900 border border-white/10 text-[10px] font-mono text-zinc-300 cursor-pointer"
-                        >
-                          Cloud Vercel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setServerUrlInput('http://localhost:4000')}
-                          className="px-2 py-1 rounded bg-zinc-900 border border-white/10 text-[10px] font-mono text-zinc-300 cursor-pointer"
-                        >
-                          Local :4000
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setApiBaseUrl(serverUrlInput);
-                          setShowServerConfig(false);
-                          setNotice({
-                            tone: 'info',
-                            message: L(
-                              `Endpoint server diperbarui ke ${serverUrlInput.trim()}.`,
-                              `Server endpoint updated to ${serverUrlInput.trim()}.`,
-                            ),
-                          });
-                        }}
-                        className="px-2.5 py-1 rounded bg-cyan-500 text-zinc-950 text-[10px] font-semibold cursor-pointer"
-                      >
-                        {L('Simpan', 'Save')}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           <div className="flex items-center justify-center gap-2 text-[11px] text-zinc-500">
@@ -677,7 +599,7 @@ export function AuthPage({
         </motion.div>
       </main>
 
-      <footer className="relative z-10 py-5 text-center text-[11px] text-zinc-600">
+      <footer className="relative z-10 py-3 text-center text-[11px] text-zinc-600">
         {L('CodePulse — Hub Rekayasa Perangkat Lunak Enterprise', 'CodePulse Enterprise Engineering Hub')}
       </footer>
     </div>

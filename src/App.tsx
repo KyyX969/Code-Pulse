@@ -19,7 +19,9 @@ import {
   Lock,
   LogOut,
   Mail,
+  Maximize2,
   Menu,
+  Minimize2,
   Monitor,
   Plus,
   RefreshCw,
@@ -68,7 +70,11 @@ import { api } from './lib/api.ts';
 import { readStoredLocale, useLanguage } from './lib/i18nContext.ts';
 import { EASE_OUT_EXPO } from './lib/motion.ts';
 import { realtimeClient } from './lib/realtime.ts';
-import { isTauriRuntime } from './lib/tauriBridge.ts';
+import {
+  isTauriRuntime,
+  isWindowFullscreen,
+  toggleWindowFullscreen,
+} from './lib/tauriBridge.ts';
 
 interface ToastItem {
   id: string;
@@ -675,6 +681,31 @@ export function App() {
   }
 
   const ota = useAutoOtaUpdate();
+  const [desktopFullscreen, setDesktopFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    let cancelled = false;
+    void isWindowFullscreen()
+      .then((fs) => {
+        if (!cancelled) setDesktopFullscreen(fs);
+      })
+      .catch(() => {});
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F11') {
+        e.preventDefault();
+        void toggleWindowFullscreen()
+          .then((fs) => setDesktopFullscreen(fs))
+          .catch(() => {});
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isDesktop]);
 
   useTauriEvents({
     currentUser,
@@ -732,7 +763,8 @@ export function App() {
           mode={authRoute}
           initialNotice={authInitialNotice}
           capabilities={capabilities}
-          ota={ota}
+          fullscreen={desktopFullscreen}
+          onToggleFullscreen={() => void toggleWindowFullscreen().then(setDesktopFullscreen)}
           onCapabilitiesLoaded={setCapabilities}
           onSwitchMode={(nextMode) => navigateAuth(nextMode)}
           onAuthenticated={(user, isNewAccount) => {
@@ -1138,11 +1170,7 @@ export function App() {
           <div className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between gap-2 text-[10px] font-mono text-emerald-300">
             <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
               <Laptop className="w-3 h-3 shrink-0" />
-              <span className="truncate">
-                {ota.otaStatus
-                  ? `${ota.otaStatus.source === 'ota' ? 'OTA' : 'Tray'} • ${ota.otaStatus.activeHash.slice(0, 7)}`
-                  : L('Desktop & Tray Aktif', 'Desktop & Tray Active')}
-              </span>
+              <span className="truncate">{L('Desktop & Tray Aktif', 'Desktop & Tray Active')}</span>
             </span>
             <button
               type="button"
@@ -1151,11 +1179,10 @@ export function App() {
                 const feedback = await ota.checkNow(true);
                 if (feedback) pushToast(feedback.tone, feedback.message);
               }}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 transition cursor-pointer shrink-0 disabled:opacity-50"
+              className="p-1 rounded hover:bg-emerald-500/20 text-emerald-200 transition cursor-pointer shrink-0 disabled:opacity-50"
               title={L('Cek pembaruan OTA tanpa install .exe', 'Check OTA update without .exe')}
             >
-              <RefreshCw className={`w-2.5 h-2.5 ${ota.checking ? 'animate-spin' : ''}`} />
-              <span>{ota.checking ? '...' : L('Update', 'Update')}</span>
+              <RefreshCw className={`w-3 h-3 ${ota.checking ? 'animate-spin' : ''}`} />
             </button>
           </div>
         )}
@@ -1284,6 +1311,25 @@ export function App() {
               )}
 
             <LanguageToggle />
+
+            {isDesktop && (
+              <button
+                type="button"
+                onClick={() => void toggleWindowFullscreen().then(setDesktopFullscreen)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                title={
+                  desktopFullscreen
+                    ? L('Keluar Layar Penuh (F11)', 'Exit Fullscreen (F11)')
+                    : L('Mode Layar Penuh (F11)', 'Fullscreen (F11)')
+                }
+              >
+                {desktopFullscreen ? (
+                  <Minimize2 className="w-4 h-4" />
+                ) : (
+                  <Maximize2 className="w-4 h-4" />
+                )}
+              </button>
+            )}
 
             <button
               type="button"

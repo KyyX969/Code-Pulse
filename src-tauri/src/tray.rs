@@ -14,6 +14,13 @@ pub fn show_and_focus_main_window<R: Runtime>(app: &AppHandle<R>) {
 
 pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let show_i = MenuItem::with_id(app, "show", "Buka CodePulse", true, None::<&str>)?;
+    let fullscreen_i = MenuItem::with_id(
+        app,
+        "toggle_fullscreen",
+        "Layar Penuh / Mode Jendela (F11)",
+        true,
+        None::<&str>,
+    )?;
     let reload_i = MenuItem::with_id(
         app,
         "reload_ui",
@@ -30,7 +37,7 @@ pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     )?;
     let quit_i = MenuItem::with_id(app, "quit", "Keluar Aplikasi", true, None::<&str>)?;
 
-    let menu = Menu::with_items(app, &[&show_i, &reload_i, &status_i, &quit_i])?;
+    let menu = Menu::with_items(app, &[&show_i, &fullscreen_i, &reload_i, &status_i, &quit_i])?;
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .menu(&menu)
@@ -38,6 +45,14 @@ pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
                 show_and_focus_main_window(app);
+            }
+            "toggle_fullscreen" => {
+                if let Some(window) = app.get_webview_window("main") {
+                    if let Ok(is_fs) = window.is_fullscreen() {
+                        let _ = window.set_fullscreen(!is_fs);
+                    }
+                    show_and_focus_main_window(app);
+                }
             }
             "reload_ui" => {
                 if let Some(window) = app.get_webview_window("main") {
