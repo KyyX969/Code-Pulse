@@ -1541,24 +1541,24 @@ export function App() {
       {/* Neutral Account Footer */}
       <div className="p-3 border-t border-white/8 space-y-2 shrink-0">
         {isDesktop && (
-          <div className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between gap-2 text-[10px] font-mono text-emerald-300">
+          <button
+            type="button"
+            disabled={ota.checking}
+            onClick={() => void ota.checkNow(true)}
+            className="w-full px-2.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/18 border border-emerald-500/25 flex items-center justify-between gap-2 text-[10px] font-mono text-emerald-300 transition cursor-pointer disabled:opacity-60"
+            title={L('Klik untuk cek & pasang update otomatis OTA', 'Click to check & auto-apply OTA updates')}
+          >
             <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-              <Laptop className="w-3 h-3 shrink-0" />
+              <Laptop className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">{L('Desktop Aktif', 'Desktop Active')}</span>
             </span>
-            <button
-              type="button"
-              disabled={ota.checking}
-              onClick={async () => {
-                const feedback = await ota.checkNow(true);
-                if (feedback) pushToast(feedback.tone, feedback.message);
-              }}
-              className="p-1 rounded hover:bg-emerald-500/20 text-emerald-200 transition cursor-pointer shrink-0 disabled:opacity-50"
-              title={L('Cek pembaruan OTA tanpa install .exe', 'Check OTA update without .exe')}
-            >
-              <RefreshCw className={`w-3 h-3 ${ota.checking ? 'animate-spin' : ''}`} />
-            </button>
-          </div>
+            <span className="inline-flex items-center gap-1 text-emerald-200 shrink-0">
+              <span>
+                {ota.checking ? L('Mengecek...', 'Checking...') : L('Cek Update', 'Update')}
+              </span>
+              <RefreshCw className={`w-3 h-3 shrink-0 ${ota.checking ? 'animate-spin' : ''}`} />
+            </span>
+          </button>
         )}
         <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
