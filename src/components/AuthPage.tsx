@@ -268,8 +268,8 @@ export function AuthPage({
               <p className="text-xs sm:text-sm text-zinc-400">
                 {mode === 'login'
                   ? L(
-                      'Langsung kembali ke workspace, review Gatekeeper, dan deployment Anda.',
-                      'Jump straight back into your workspaces, Gatekeeper reviews, and deployments.',
+                      'Langsung kembali ke workspace, papan Kanban, dan pratinjau tim Anda.',
+                      'Jump straight back into your workspaces, Kanban boards, and team previews.',
                     )
                   : L(
                       'Buat identitas developer Anda untuk mulai berkolaborasi di CodePulse.',

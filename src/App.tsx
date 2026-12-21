@@ -6,7 +6,6 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronDown,
-  ExternalLink,
   FolderGit2,
   FolderSync,
   GitBranch,
@@ -23,7 +22,6 @@ import {
   Minimize2,
   Monitor,
   Plus,
-  Rocket,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -32,7 +30,6 @@ import {
 } from 'lucide-react';
 import { getWorkspaceMemberRole } from '../shared/permissions.ts';
 import type {
-  Deployment,
   GitHubRepoItem,
   LiveSession,
   PublicUser,
@@ -47,7 +44,6 @@ import { type AuthNotice, AuthPage } from './components/AuthPage.tsx';
 import { CodePulseLogo } from './components/CodePulseLogo.tsx';
 import type { PaletteTab } from './components/CommandPalette.tsx';
 import type { ConsoleSection } from './components/ConsoleViews.tsx';
-import type { DeploymentSubTab } from './components/DeploymentsPanel.tsx';
 import type { GatekeeperSubTab } from './components/GatekeeperCenter.tsx';
 import { LanguageToggle } from './components/LanguageToggle.tsx';
 import {
@@ -88,9 +84,6 @@ const CommandPalette = lazy(() =>
 );
 const ConsoleViewRouter = lazy(() =>
   import('./components/ConsoleViews.tsx').then((m) => ({ default: m.ConsoleViewRouter })),
-);
-const DeploymentsPanel = lazy(() =>
-  import('./components/DeploymentsPanel.tsx').then((m) => ({ default: m.DeploymentsPanel })),
 );
 const GatekeeperCenter = lazy(() =>
   import('./components/GatekeeperCenter.tsx').then((m) => ({ default: m.GatekeeperCenter })),
@@ -134,7 +127,7 @@ const CONSOLE_SECTION_LABELS: Record<ConsoleSection, { id: string; en: string }>
   repos: { id: 'Repository GitHub', en: 'GitHub Repositories' },
   activity: { id: 'Aktivitas & Log Audit', en: 'Activity & Audit Logs' },
   guide: { id: 'Panduan Setup', en: 'Setup & Guide' },
-  vault: { id: 'Integrasi & Vault', en: 'Integrations & Vault' },
+  vault: { id: 'Integrasi & GitHub', en: 'GitHub & Security' },
 };
 
 const TAB_LABELS: Record<PaletteTab, { id: string; en: string }> = {
@@ -142,7 +135,6 @@ const TAB_LABELS: Record<PaletteTab, { id: string; en: string }> = {
   sync: { id: 'Zero-Git Sync', en: 'Zero-Git Sync' },
   preview: { id: 'Team Preview', en: 'Team Preview' },
   gatekeeper: { id: 'Gatekeeper & Webhook', en: 'Gatekeeper & Webhooks' },
-  deployments: { id: 'Deployment Vercel', en: 'Vercel Deployments' },
   live: { id: 'Monitor Layar Langsung', en: 'Live Screen Monitor' },
   manage: { id: 'Kelola Tim & Proyek', en: 'Team & Project' },
 };
@@ -317,9 +309,6 @@ export function App() {
   const [webhookEvents, setWebhookEvents] = useState<WebhookEvent[]>(
     () => initialWsBundle?.events ?? [],
   );
-  const [deployments, setDeployments] = useState<Deployment[]>(
-    () => initialWsBundle?.deployments ?? [],
-  );
   const [liveSessions, setLiveSessions] = useState<LiveSession[]>(
     () => initialWsBundle?.sessions ?? [],
   );
@@ -337,14 +326,12 @@ export function App() {
   const [syncSubTab, setSyncSubTab] = useState<ZeroGitSubTab>('transfer');
   const [previewSubTab, setPreviewSubTab] = useState<TeamPreviewSubTab>('build');
   const [gatekeeperSubTab, setGatekeeperSubTab] = useState<GatekeeperSubTab>('queue');
-  const [deploySubTab, setDeploySubTab] = useState<DeploymentSubTab>('monitor');
   const [expandedMenus, setExpandedMenus] = useState<
-    Record<'sync' | 'preview' | 'gatekeeper' | 'deployments' | 'manage', boolean>
+    Record<'sync' | 'preview' | 'gatekeeper' | 'manage', boolean>
   >({
     sync: false,
     preview: false,
     gatekeeper: false,
-    deployments: false,
     manage: false,
   });
   const [showNewWorkspace, setShowNewWorkspace] = useState(false);
@@ -391,25 +378,22 @@ export function App() {
       const bundle = await api.getWorkspaceBundle(workspaceId);
       setTasks(bundle.tasks);
       setWebhookEvents(bundle.events);
-      setDeployments(bundle.deployments);
       setLiveSessions(bundle.sessions);
       writeCachedWorkspaceBundle(workspaceId, bundle);
     } catch {
-      const [taskRes, eventRes, deployRes, sessionRes] = await Promise.all([
+      const [taskRes, eventRes, sessionRes] = await Promise.all([
         api.listTasks(workspaceId),
         api.listWebhookEvents(workspaceId),
-        api.listDeployments(workspaceId),
         api.listLiveSessions(workspaceId),
       ]);
       const bundle = {
         tasks: taskRes.tasks,
         events: eventRes.events,
-        deployments: deployRes.deployments,
+        deployments: [],
         sessions: sessionRes.sessions,
       };
       setTasks(bundle.tasks);
       setWebhookEvents(bundle.events);
-      setDeployments(bundle.deployments);
       setLiveSessions(bundle.sessions);
       writeCachedWorkspaceBundle(workspaceId, bundle);
     }
@@ -483,7 +467,6 @@ export function App() {
           setWorkspaces([]);
           setTasks([]);
           setWebhookEvents([]);
-          setDeployments([]);
           setLiveSessions([]);
           setIncomingInvitations([]);
           return;
@@ -632,14 +615,6 @@ export function App() {
             ? prev
             : [msg.event, ...prev].slice(0, 50),
         );
-      } else if (msg.type === 'deployment:updated' && msg.workspaceId === activeWorkspaceId) {
-        setDeployments((prev) => {
-          const exists = prev.some((d) => d.id === msg.deployment.id);
-          if (exists) {
-            return prev.map((d) => (d.id === msg.deployment.id ? msg.deployment : d));
-          }
-          return [msg.deployment, ...prev];
-        });
       } else if (msg.type === 'session:updated' && msg.workspaceId === activeWorkspaceId) {
         setLiveSessions(msg.sessions);
       } else if (msg.type === 'invitation:updated') {
@@ -663,7 +638,6 @@ export function App() {
     if (cached) {
       setTasks(cached.tasks);
       setWebhookEvents(cached.events);
-      setDeployments(cached.deployments);
       setLiveSessions(cached.sessions);
       setWorkspaceLoading(false);
     } else {
@@ -682,7 +656,6 @@ export function App() {
       initialTab === 'sync' ||
       initialTab === 'preview' ||
       initialTab === 'gatekeeper' ||
-      initialTab === 'deployments' ||
       initialTab === 'manage'
     ) {
       setExpandedMenus((prev) => ({ ...prev, [initialTab]: true }));
@@ -696,7 +669,6 @@ export function App() {
       if (cached) {
         setTasks(cached.tasks);
         setWebhookEvents(cached.events);
-        setDeployments(cached.deployments);
         setLiveSessions(cached.sessions);
         setWorkspaceLoading(false);
       } else {
@@ -743,7 +715,6 @@ export function App() {
     if (activeWorkspaceId === workspaceId) {
       setTasks([]);
       setWebhookEvents([]);
-      setDeployments([]);
       setLiveSessions([]);
       setSelectedTask(null);
       setNavScope('console');
@@ -953,7 +924,6 @@ export function App() {
               setActiveWorkspaceId(ws.id);
               setTasks([]);
               setWebhookEvents([]);
-              setDeployments([]);
               setLiveSessions([]);
               setActiveTab(uploadedFilesCount > 0 ? 'sync' : 'board');
               if (uploadedFilesCount > 0) {
@@ -982,7 +952,6 @@ export function App() {
   }
 
   const inReviewCount = tasks.filter((t) => t.status === 'in_review').length;
-  const latestDeploy = deployments[0] || null;
   const liveUserIds = new Set(liveSessions.map((s) => s.userId));
   const activeProjectRole = activeWorkspace
     ? getWorkspaceMemberRole(activeWorkspace, currentUser)
@@ -1007,7 +976,6 @@ export function App() {
       tab === 'sync' ||
       tab === 'preview' ||
       tab === 'gatekeeper' ||
-      tab === 'deployments' ||
       tab === 'manage'
     ) {
       setExpandedMenus((prev) => ({ ...prev, [tab]: true }));
@@ -1071,19 +1039,6 @@ export function App() {
     setMobileMenuOpen(false);
   }
 
-  function openDeployTab(subTab: DeploymentSubTab = 'monitor') {
-    if (!activeWorkspace) {
-      setShowNewWorkspace(true);
-      setMobileMenuOpen(false);
-      return;
-    }
-    setDeploySubTab(subTab);
-    setActiveTab('deployments');
-    setExpandedMenus((prev) => ({ ...prev, deployments: true }));
-    setNavScope('project');
-    setMobileMenuOpen(false);
-  }
-
   function openProjectManage(subTab: ProjectManageSubTab = 'team') {
     if (!activeWorkspace) {
       setShowNewWorkspace(true);
@@ -1119,11 +1074,6 @@ export function App() {
         : gatekeeperSubTab === 'simulator'
           ? L('Simulator Webhook', 'Webhook Simulator')
           : L('Antrean Review', 'Review Queue');
-    }
-    if (activeTab === 'deployments') {
-      return deploySubTab === 'config'
-        ? L('Konfigurasi Vercel', 'Vercel Config')
-        : L('Riwayat & Log Build', 'History & Logs');
     }
     if (activeTab === 'manage') {
       return manageSubTab === 'repo'
@@ -1344,36 +1294,6 @@ export function App() {
               ]}
             />
 
-            <SidebarDropdown
-              active={navScope === 'project' && activeTab === 'deployments'}
-              expanded={expandedMenus.deployments}
-              onToggle={() => handleDropdownHeaderClick('deployments')}
-              icon={<Rocket className="w-4 h-4" />}
-              label={L('Deployment', 'Deployments')}
-              badge={activeWorkspace && latestDeploy ? latestDeploy.status : undefined}
-              badgeTone={
-                latestDeploy?.status === 'READY'
-                  ? 'emerald'
-                  : latestDeploy?.status === 'ERROR'
-                    ? 'rose'
-                    : 'amber'
-              }
-              items={[
-                {
-                  label: L('Riwayat & Log Build', 'History & Logs'),
-                  active:
-                    navScope === 'project' && activeTab === 'deployments' && deploySubTab === 'monitor',
-                  onClick: () => openDeployTab('monitor'),
-                },
-                {
-                  label: L('Konfigurasi Vercel', 'Vercel Config'),
-                  active:
-                    navScope === 'project' && activeTab === 'deployments' && deploySubTab === 'config',
-                  onClick: () => openDeployTab('config'),
-                },
-              ]}
-            />
-
             <SidebarItem
               active={navScope === 'project' && activeTab === 'live'}
               onClick={() => openProjectTab('live')}
@@ -1530,7 +1450,7 @@ export function App() {
               active={navScope === 'console' && consoleSection === 'vault'}
               onClick={() => openConsoleSection('vault')}
               icon={<KeyRound className="w-4 h-4" />}
-              label={L('Integrasi & Vault', 'Integrations & Vault')}
+              label={L('Integrasi & GitHub', 'GitHub & Security')}
             />
           </nav>
         )}
@@ -1654,22 +1574,6 @@ export function App() {
 
           {/* Right Controls (Neutral Identity) */}
           <div className="flex items-center gap-2.5 shrink-0">
-            {navScope === 'project' &&
-              latestDeploy?.previewUrl &&
-              latestDeploy.status === 'READY' &&
-              !latestDeploy.vercelDeploymentId?.startsWith('dpl_sim_') && (
-                <a
-                  href={latestDeploy.previewUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-300 text-[11px] font-mono transition"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span>{L('Pratinjau Langsung', 'Live Preview')}</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-
             <LanguageToggle />
 
             {isDesktop && (
@@ -1695,7 +1599,7 @@ export function App() {
               type="button"
               onClick={() => openConsoleSection('vault')}
               className="flex items-center gap-2 pl-2 border-l border-white/10 hover:opacity-90 transition cursor-pointer"
-              title={L('Pengaturan Akun & Vault', 'Account & Vault Settings')}
+              title={L('Integrasi GitHub & Keamanan', 'GitHub & Security Settings')}
             >
               <img
                 src={currentUser.avatarUrl}
@@ -1755,7 +1659,6 @@ export function App() {
                 onOpenNewWorkspaceModal={() => setShowNewWorkspace(true)}
                 onWorkspaceUpdated={handleWorkspaceUpdated}
                 onWorkspaceDeleted={handleWorkspaceDeleted}
-                onUserUpdated={setCurrentUser}
                 onToast={pushToast}
               />
             ) : !activeWorkspace ? (
@@ -1766,15 +1669,14 @@ export function App() {
                 <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
                   {locale === 'id' ? (
                     <>
-                      Buat workspace proyek pertamamu untuk menghubungkan repository GitHub,
-                      mengaktifkan proteksi branch <code>main</code>, mengatur tugas Kanban, dan
-                      deploy ke Vercel.
+                      Buat workspace proyek pertamamu untuk mengunggah folder proyek atau
+                      menghubungkan GitHub, mengatur papan Kanban, sinkronisasi Zero-Git, dan
+                      Team Preview privat.
                     </>
                   ) : (
                     <>
-                      Create your first project workspace to link a GitHub repository, enable{' '}
-                      <code>main</code> branch protection, organize Kanban tasks, and deploy to
-                      Vercel.
+                      Create your first project workspace to upload a local project or connect
+                      GitHub, organize Kanban tasks, run Zero-Git Sync, and test with Team Preview.
                     </>
                   )}
                 </p>
@@ -1838,27 +1740,6 @@ export function App() {
                     }
                     onOpenTask={(t) => setSelectedTask(t)}
                     onOpenRepoConnect={() => openProjectManage('repo')}
-                    onToast={pushToast}
-                  />
-                )}
-
-                {activeTab === 'deployments' && (
-                  <DeploymentsPanel
-                    workspace={activeWorkspace}
-                    deployments={deployments}
-                    currentUser={currentUser}
-                    activeSubTab={deploySubTab}
-                    onChangeSubTab={openDeployTab}
-                    onWorkspaceUpdated={(ws) =>
-                      setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? ws : w)))
-                    }
-                    onUserUpdated={setCurrentUser}
-                    onDeploymentCreated={(dep) =>
-                      setDeployments((prev) =>
-                        prev.some((d) => d.id === dep.id) ? prev : [dep, ...prev],
-                      )
-                    }
-                    onOpenSettings={() => openConsoleSection('vault')}
                     onToast={pushToast}
                   />
                 )}

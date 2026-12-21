@@ -7,7 +7,6 @@ import {
   Kanban,
   Monitor,
   Plus,
-  Rocket,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -20,7 +19,6 @@ export type PaletteTab =
   | 'sync'
   | 'preview'
   | 'gatekeeper'
-  | 'deployments'
   | 'live'
   | 'manage';
 
@@ -94,14 +92,6 @@ export function CommandPalette({
         hint: 'G G',
         icon: <ShieldCheck className="w-4 h-4 text-violet-400" />,
         run: () => onNavigate('gatekeeper'),
-      },
-      {
-        id: 'nav-deployments',
-        group: L('Navigasi', 'Navigation'),
-        label: L('Buka Deployment Vercel', 'Go to Vercel Deployments'),
-        hint: 'G D',
-        icon: <Rocket className="w-4 h-4 text-amber-400" />,
-        run: () => onNavigate('deployments'),
       },
       {
         id: 'nav-live',

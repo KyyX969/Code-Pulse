@@ -334,27 +334,6 @@ export function ActivityFeedSkeleton({ count = 6 }: { count?: number }) {
   );
 }
 
-/** Cloud Vercel projects list skeleton */
-export function VercelProjectsSkeleton({ count = 3 }: { count?: number }) {
-  return (
-    <div className="space-y-2">
-      {Array.from({ length: count }).map((_, idx) => (
-        <div
-          key={idx}
-          className="px-3.5 py-2.5 rounded-xl bg-zinc-950/90 border border-white/8 flex items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2 flex-1">
-            <SkeletonBlock className="w-3.5 h-3.5 rounded-full shrink-0" />
-            <SkeletonBlock className="h-3.5 w-32" />
-            <SkeletonBlock className="h-4 w-12 rounded-md" />
-          </div>
-          <SkeletonBlock className="h-3.5 w-10" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** Invitations list skeleton */
 export function InvitationsListSkeleton({ count = 2 }: { count?: number }) {
   return (
@@ -435,38 +414,6 @@ export function WorkspaceViewSkeleton({ tab }: { tab: PaletteTab }) {
               ))}
             </div>
           ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (tab === 'deployments') {
-    return (
-      <div className="space-y-6">
-        <div className="cp-panel rounded-2xl p-6 flex flex-col md:flex-row justify-between gap-4">
-          <div className="space-y-2.5 flex-1">
-            <SkeletonBlock className="h-5 w-48 rounded-full" />
-            <SkeletonBlock className="h-6 w-72" />
-            <SkeletonBlock className="h-3.5 w-80 max-w-full" />
-          </div>
-          <SkeletonBlock className="h-11 w-36 rounded-xl shrink-0" />
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 cp-panel rounded-2xl p-5 space-y-3">
-            <SkeletonBlock className="h-4 w-36" />
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <SkeletonBlock key={idx} className="h-20 w-full rounded-xl" />
-            ))}
-          </div>
-          <div className="lg:col-span-7 cp-panel rounded-2xl p-5 space-y-4">
-            <SkeletonBlock className="h-6 w-56" />
-            <div className="grid grid-cols-3 gap-2">
-              <SkeletonBlock className="h-9 rounded-xl" />
-              <SkeletonBlock className="h-9 rounded-xl" />
-              <SkeletonBlock className="h-9 rounded-xl" />
-            </div>
-            <SkeletonBlock className="h-52 w-full rounded-xl" />
-          </div>
         </div>
       </div>
     );

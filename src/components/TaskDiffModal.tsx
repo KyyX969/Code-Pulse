@@ -44,7 +44,6 @@ export function TaskDiffModal({
   const [loadingDiff, setLoadingDiff] = useState(false);
   const [collapsedFiles, setCollapsedFiles] = useState<Record<string, boolean>>({});
   const [reviewComment, setReviewComment] = useState('');
-  const [triggerDeploy, setTriggerDeploy] = useState(workspace.autoDeployOnMerge);
   const [submitting, setSubmitting] = useState<'approve' | 'reject' | null>(null);
 
   useEffect(() => {
@@ -77,20 +76,15 @@ export function TaskDiffModal({
     try {
       const res = await api.approveAndMerge(workspace.id, task.id, {
         reviewComment: reviewComment.trim() || undefined,
-        triggerDeploy,
+        triggerDeploy: false,
       });
       onTaskUpdated(res.task);
       onToast(
         'success',
-        res.deployment
-          ? L(
-              `Berhasil merge #${task.taskCode} ke ${workspace.defaultBranch} & memulai deploy Vercel!`,
-              `Merged #${task.taskCode} into ${workspace.defaultBranch} & started Vercel deploy!`,
-            )
-          : L(
-              `Disetujui & di-merge #${task.taskCode} ke ${workspace.defaultBranch}.`,
-              `Approved & merged #${task.taskCode} into ${workspace.defaultBranch}.`,
-            ),
+        L(
+          `Disetujui & di-merge #${task.taskCode} ke ${workspace.defaultBranch}.`,
+          `Approved & merged #${task.taskCode} into ${workspace.defaultBranch}.`,
+        ),
       );
       onClose();
     } catch (err) {
@@ -384,17 +378,6 @@ export function TaskDiffModal({
                     )}
                     className="flex-1 px-3.5 py-2 rounded-xl bg-zinc-900 border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-indigo-500"
                   />
-                  <label className="inline-flex items-center gap-2 text-xs text-zinc-300 px-3.5 py-2 rounded-xl bg-zinc-900 border border-white/10 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={triggerDeploy}
-                      onChange={(e) => setTriggerDeploy(e.target.checked)}
-                      className="rounded border-zinc-600 bg-zinc-800 text-indigo-500"
-                    />
-                    <span>
-                      {L('Auto-deploy ke Vercel setelah merge', 'Auto-deploy to Vercel after merge')}
-                    </span>
-                  </label>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">

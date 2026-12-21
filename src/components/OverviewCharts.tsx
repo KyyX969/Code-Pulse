@@ -6,7 +6,6 @@ export interface DailyPulsePoint {
   dateKey: string;
   label: string;
   events: number;
-  deployments: number;
   tasks: number;
 }
 
@@ -98,7 +97,6 @@ export function SevenDayPulseChart({ data }: { data: DailyPulsePoint[] }) {
   const [visibleSeries, setVisibleSeries] = useState({
     tasks: true,
     events: true,
-    deployments: true,
   });
 
   const width = 620;
@@ -116,7 +114,6 @@ export function SevenDayPulseChart({ data }: { data: DailyPulsePoint[] }) {
       Math.max(
         visibleSeries.tasks ? d.tasks : 0,
         visibleSeries.events ? d.events : 0,
-        visibleSeries.deployments ? d.deployments : 0,
       ),
     ),
   );
@@ -146,7 +143,6 @@ export function SevenDayPulseChart({ data }: { data: DailyPulsePoint[] }) {
   const activePoint = hoveredIdx !== null ? data[hoveredIdx] : null;
   const totalTasks = data.reduce((sum, d) => sum + d.tasks, 0);
   const totalEvents = data.reduce((sum, d) => sum + d.events, 0);
-  const totalDeploys = data.reduce((sum, d) => sum + d.deployments, 0);
 
   return (
     <div className="space-y-4">
@@ -178,19 +174,6 @@ export function SevenDayPulseChart({ data }: { data: DailyPulsePoint[] }) {
             <span className="w-2 h-2 rounded-full bg-cyan-400" />
             <span>{L(`Webhook & Sinkronisasi (${totalEvents})`, `Webhook & Sync (${totalEvents})`)}</span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => setVisibleSeries((s) => ({ ...s, deployments: !s.deployments }))}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition cursor-pointer ${
-              visibleSeries.deployments
-                ? 'bg-indigo-500/15 border-indigo-500/35 text-indigo-200'
-                : 'bg-zinc-950 border-white/8 text-zinc-500'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-sm bg-indigo-400" />
-            <span>{L(`Deployment (${totalDeploys})`, `Deployments (${totalDeploys})`)}</span>
-          </button>
         </div>
 
         <div className="font-mono text-[11px] text-zinc-400 min-h-[20px]">
@@ -202,9 +185,6 @@ export function SevenDayPulseChart({ data }: { data: DailyPulsePoint[] }) {
               </span>
               <span className="text-cyan-300">
                 {activePoint.events} {L('event', 'events')}
-              </span>
-              <span className="text-indigo-300">
-                {activePoint.deployments} {L('deploy', 'deploys')}
               </span>
             </span>
           ) : (
@@ -266,28 +246,6 @@ export function SevenDayPulseChart({ data }: { data: DailyPulsePoint[] }) {
               </g>
             );
           })}
-
-          {/* Deployment Bars */}
-          {visibleSeries.deployments &&
-            data.map((d, idx) => {
-              const barW = 16;
-              const x = xFor(idx) - barW / 2;
-              const y = yFor(d.deployments);
-              const h = Math.max(0, padTop + innerH - y);
-              return (
-                <motion.rect
-                  key={`bar-${d.dateKey}`}
-                  x={x}
-                  width={barW}
-                  rx="4"
-                  fill="url(#cpPulseBar)"
-                  initial={{ y: padTop + innerH, height: 0 }}
-                  animate={{ y, height: h }}
-                  transition={{ duration: 0.45, delay: idx * 0.04, ease: 'easeOut' }}
-                  opacity={hoveredIdx === null || hoveredIdx === idx ? 0.9 : 0.35}
-                />
-              );
-            })}
 
           {/* Task Area & Line */}
           {visibleSeries.tasks && taskPoints.length > 0 && (

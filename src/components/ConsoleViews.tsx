@@ -19,7 +19,6 @@ import {
   PieChart,
   Plus,
   RefreshCw,
-  Rocket,
   Search,
   Trash2,
   TrendingUp,
@@ -57,7 +56,6 @@ import {
   RepoGridSkeleton,
   RepoListSkeleton,
 } from './LoadingUI.tsx';
-import { VercelIcon } from './VercelIcon.tsx';
 import {
   InteractiveDonutChart,
   MiniSparkline,
@@ -66,7 +64,6 @@ import {
   type DailyPulsePoint,
   type DonutSegment,
 } from './OverviewCharts.tsx';
-import { VercelTokenGuide } from './VercelTokenGuide.tsx';
 
 export type ConsoleSection =
   | 'home'
@@ -97,7 +94,6 @@ interface ConsoleViewProps {
   onOpenNewWorkspaceModal: () => void;
   onWorkspaceUpdated: (ws: Workspace) => void;
   onWorkspaceDeleted: (workspaceId: string) => void;
-  onUserUpdated: (user: PublicUser) => void;
   onToast: (type: 'success' | 'error' | 'info', message: string) => void;
 }
 
@@ -121,7 +117,6 @@ export function ConsoleViewRouter({
   onOpenNewWorkspaceModal,
   onWorkspaceUpdated,
   onWorkspaceDeleted,
-  onUserUpdated,
   onToast,
 }: ConsoleViewProps) {
   switch (section) {
@@ -203,7 +198,6 @@ export function ConsoleViewRouter({
           workspaces={workspaces}
           repos={repos}
           onNavigateSection={onNavigateSection}
-          onUserUpdated={onUserUpdated}
           onToast={onToast}
         />
       );
@@ -212,7 +206,6 @@ export function ConsoleViewRouter({
 
 interface OverviewTelemetrySnapshot {
   tasks: Task[];
-  deployments: Array<Deployment & { workspaceName: string }>;
   events: Array<WebhookEvent & { workspaceName: string }>;
   byProject: CachedOverviewProject[];
   loaded: boolean;
@@ -220,16 +213,12 @@ interface OverviewTelemetrySnapshot {
 
 function buildTelemetrySnapshot(byProject: CachedOverviewProject[]): OverviewTelemetrySnapshot {
   const tasks = byProject.flatMap((r) => r.tasks);
-  const deployments = byProject
-    .flatMap((r) => r.deployments.map((d) => ({ ...d, workspaceName: r.workspace.name })))
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const events = byProject
     .flatMap((r) => r.events.map((e) => ({ ...e, workspaceName: r.workspace.name })))
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   return {
     tasks,
-    deployments,
     events,
     byProject,
     loaded: true,
@@ -237,10 +226,9 @@ function buildTelemetrySnapshot(byProject: CachedOverviewProject[]): OverviewTel
 }
 
 function buildActivityItems(byProject: CachedOverviewProject[]): AggregatedActivityItem[] {
-  const merged = byProject.flatMap(({ workspace: ws, events, deployments }) => {
-    const eventItems: AggregatedActivityItem[] = events.map((ev) => ({
+  const merged = byProject.flatMap(({ workspace: ws, events }) =>
+    events.map((ev): AggregatedActivityItem => ({
       id: `ev-${ev.id}`,
-      kind: 'webhook',
       workspaceId: ws.id,
       workspaceName: ws.name,
       branch: ev.branch,
@@ -250,22 +238,8 @@ function buildActivityItems(byProject: CachedOverviewProject[]): AggregatedActiv
       subtitle: `${ev.actorUsername} • ${ev.commitMessage}${ev.matchedTaskCode ? ` (#${ev.matchedTaskCode})` : ''}`,
       tone: ev.blocked ? 'rose' : ev.eventType === 'gatekeeper_merge' ? 'emerald' : 'indigo',
       createdAt: ev.createdAt,
-    }));
-
-    const depItems: AggregatedActivityItem[] = deployments.map((dep) => ({
-      id: `dep-${dep.id}`,
-      kind: 'deployment',
-      workspaceId: ws.id,
-      workspaceName: ws.name,
-      branch: dep.branch,
-      deployStatus: dep.status,
-      subtitle: `${dep.triggeredByUsername} • ${dep.commitMessage}`,
-      tone: dep.status === 'READY' ? 'emerald' : dep.status === 'ERROR' ? 'rose' : 'cyan',
-      createdAt: dep.createdAt,
-    }));
-
-    return [...eventItems, ...depItems];
-  });
+    })),
+  );
 
   return merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
@@ -284,15 +258,14 @@ async function fetchOverviewProjectsUnified(
   } catch {
     const fallback = await Promise.all(
       workspaces.map(async (ws) => {
-        const [taskRes, depRes, evtRes] = await Promise.all([
+        const [taskRes, evtRes] = await Promise.all([
           api.listTasks(ws.id).catch(() => ({ tasks: [] as Task[] })),
-          api.listDeployments(ws.id).catch(() => ({ deployments: [] as Deployment[] })),
           api.listWebhookEvents(ws.id).catch(() => ({ events: [] as WebhookEvent[] })),
         ]);
         return {
           workspace: ws,
           tasks: taskRes.tasks,
-          deployments: depRes.deployments,
+          deployments: [] as Deployment[],
           events: evtRes.events,
         };
       }),
@@ -342,14 +315,13 @@ function HomeOverviewSection({
     }
     return {
       tasks: [],
-      deployments: [],
       events: [],
       byProject: [],
       loaded: workspaces.length === 0,
     };
   });
   const [refreshing, setRefreshing] = useState(false);
-  const [donutMode, setDonutMode] = useState<'repos' | 'tasks' | 'deploys' | null>(null);
+  const [donutMode, setDonutMode] = useState<'repos' | 'tasks' | null>(null);
   const [quickRepoFilter, setQuickRepoFilter] = useState('');
 
   const fetchAllTelemetry = useCallback(async (): Promise<OverviewTelemetrySnapshot> => {
@@ -389,7 +361,7 @@ function HomeOverviewSection({
   );
   const linkedReposCount = workspaces.filter((w) => Boolean(w.githubRepo)).length;
   const protectedCount = workspaces.filter((w) => w.branchProtected).length;
-  const vercelLinkedProjects = workspaces.filter((w) => Boolean(w.vercelProjectId)).length;
+  const localOnlyProjects = workspaces.length - linkedReposCount;
 
   const taskCounts = useMemo(() => {
     const counts = { todo: 0, in_progress: 0, in_review: 0, done: 0 };
@@ -402,24 +374,6 @@ function HomeOverviewSection({
   const totalTasks = telemetry.tasks.length;
   const completionRate =
     totalTasks > 0 ? Math.round((taskCounts.done / totalTasks) * 100) : 0;
-
-  const deployStats = useMemo(() => {
-    let liveReady = 0;
-    let simulated = 0;
-    let active = 0;
-    let failed = 0;
-    for (const d of telemetry.deployments) {
-      const isSim = d.vercelDeploymentId?.startsWith('dpl_sim_') ?? false;
-      if (d.status === 'ERROR') failed += 1;
-      else if (d.status === 'BUILDING' || d.status === 'QUEUED') active += 1;
-      else if (isSim) simulated += 1;
-      else liveReady += 1;
-    }
-    const readyTotal = liveReady + simulated;
-    const total = telemetry.deployments.length;
-    const successRate = total > 0 ? Math.round((readyTotal / total) * 100) : 0;
-    return { liveReady, simulated, active, failed, total, successRate };
-  }, [telemetry.deployments]);
 
   const blockedPushes = useMemo(
     () =>
@@ -447,7 +401,7 @@ function HomeOverviewSection({
         offset === 0
           ? L('Hari Ini', 'Today')
           : d.toLocaleDateString(dateLocale, { month: 'short', day: 'numeric' });
-      days.push({ dateKey: key, label, events: 0, deployments: 0, tasks: 0 });
+      days.push({ dateKey: key, label, events: 0, tasks: 0 });
     }
     const byKey = new Map(days.map((d) => [d.dateKey, d]));
 
@@ -459,14 +413,10 @@ function HomeOverviewSection({
       const bucket = byKey.get(getLocalDateKey(ev.createdAt));
       if (bucket) bucket.events += 1;
     }
-    for (const dep of telemetry.deployments) {
-      const bucket = byKey.get(getLocalDateKey(dep.createdAt));
-      if (bucket) bucket.deployments += 1;
-    }
     return days;
-  }, [L, locale, telemetry.tasks, telemetry.events, telemetry.deployments]);
+  }, [L, locale, telemetry.tasks, telemetry.events]);
 
-  // Donut segments across selectable modes (Repos, Tasks, Deploys)
+  // Donut segments across selectable modes (Tasks, Repos)
   const effectiveDonutMode = donutMode ?? (totalTasks > 0 ? 'tasks' : 'repos');
 
   const donutConfig = useMemo<{
@@ -514,46 +464,6 @@ function HomeOverviewSection({
       };
     }
 
-    if (effectiveDonutMode === 'deploys') {
-      return {
-        centerLabel: L('Deployment', 'Deployments'),
-        emptyText: L(
-          'Belum ada deployment yang dijalankan. Buka tab Deployment proyek untuk memulai.',
-          'No deployments triggered yet. Open a project Deployments tab to launch.',
-        ),
-        segments: [
-          {
-            id: 'live',
-            label: L('Live Siap', 'Live Ready'),
-            value: deployStats.liveReady,
-            color: '#34d399',
-            tailwindDot: 'bg-emerald-400',
-          },
-          {
-            id: 'sim',
-            label: L('Simulasi', 'Simulated'),
-            value: deployStats.simulated,
-            color: '#fbbf24',
-            tailwindDot: 'bg-amber-400',
-          },
-          {
-            id: 'building',
-            label: L('Sedang Build', 'Building'),
-            value: deployStats.active,
-            color: '#22d3ee',
-            tailwindDot: 'bg-cyan-400',
-          },
-          {
-            id: 'failed',
-            label: L('Gagal', 'Failed'),
-            value: deployStats.failed,
-            color: '#fb7185',
-            tailwindDot: 'bg-rose-400',
-          },
-        ],
-      };
-    }
-
     // Repositories breakdown
     let linkedCount = 0;
     let publicUnlinked = 0;
@@ -570,8 +480,8 @@ function HomeOverviewSection({
     return {
       centerLabel: L('Repo GitHub', 'GitHub Repos'),
       emptyText: L(
-        'Hubungkan GitHub OAuth untuk memeriksa portofolio repository Anda.',
-        'Connect GitHub OAuth to inspect your repository portfolio.',
+        'Hubungkan GitHub secara opsional untuk melihat daftar repository Anda.',
+        'Optionally connect GitHub to inspect your repository portfolio.',
       ),
       segments: [
         {
@@ -597,13 +507,32 @@ function HomeOverviewSection({
         },
       ],
     };
-  }, [L, effectiveDonutMode, taskCounts, deployStats, repos, linkedRepoKeys]);
+  }, [L, effectiveDonutMode, taskCounts, repos, linkedRepoKeys]);
 
   // Platform Readiness Checks -> Radial Gauge %
   const readinessChecks = [
     {
+      id: 'workspace',
+      label: L('Proyek Dibuat', 'Workspace Ready'),
+      done: workspaces.length > 0,
+      cta: workspaces.length > 0 ? `${workspaces.length}` : L('Buat', 'Create'),
+      onClick: workspaces.length > 0 ? undefined : onOpenNewWorkspaceModal,
+    },
+    {
+      id: 'tasks',
+      label: L('Papan Kanban', 'Kanban Tasks'),
+      done: totalTasks > 0,
+      cta: totalTasks > 0 ? `${totalTasks}` : L('Buka', 'Open'),
+      onClick:
+        totalTasks > 0
+          ? undefined
+          : workspaces[0]
+            ? () => void onEnterProject(workspaces[0].id, 'board')
+            : onOpenNewWorkspaceModal,
+    },
+    {
       id: 'github',
-      label: 'GitHub OAuth',
+      label: L('GitHub (Opsional)', 'GitHub (Optional)'),
       done: currentUser.githubConnected,
       cta: currentUser.githubConnected ? L('Terhubung', 'Connected') : L('Hubungkan', 'Connect'),
       onClick: currentUser.githubConnected
@@ -613,38 +542,23 @@ function HomeOverviewSection({
           },
     },
     {
-      id: 'vercel',
-      label: 'Vercel Vault',
-      done: currentUser.vercelConnected,
-      cta: currentUser.vercelConnected ? L('Tertaut', 'Linked') : L('Konfigurasi', 'Configure'),
-      onClick: currentUser.vercelConnected ? undefined : () => onNavigateSection('vault'),
-    },
-    {
-      id: 'repos',
-      label: L('Repo Terhubung', 'Repos Linked'),
-      done: linkedReposCount > 0,
-      cta: `${linkedReposCount}/${Math.max(workspaces.length, 1)}`,
-      onClick: linkedReposCount > 0 ? undefined : () => onNavigateSection('repos'),
-    },
-    {
       id: 'guard',
       label: L('Proteksi Branch', 'Branch Guard'),
-      done: protectedCount > 0 || vercelLinkedProjects > 0,
+      done: protectedCount > 0 || localOnlyProjects > 0,
       cta:
         protectedCount > 0
           ? L(`${protectedCount} terkunci`, `${protectedCount} locked`)
-          : L('Atur', 'Setup'),
+          : L('Zero-Git', 'Zero-Git'),
       onClick: workspaces.length > 0 ? () => onNavigateSection('projects') : onOpenNewWorkspaceModal,
     },
   ];
   const readinessDone = readinessChecks.filter((c) => c.done).length;
   const readinessScore = Math.round((readinessDone / readinessChecks.length) * 100);
 
-  // Recent combined pulse feed (top 5 real events/deploys)
+  // Recent webhook / gatekeeper signals (top 5)
   const recentPulse = useMemo(() => {
     const items: Array<{
       id: string;
-      kind: 'deployment' | 'webhook';
       workspaceId: string;
       workspaceName: string;
       title: string;
@@ -654,25 +568,9 @@ function HomeOverviewSection({
       createdAt: string;
     }> = [];
 
-    for (const d of telemetry.deployments.slice(0, 6)) {
-      const isSim = d.vercelDeploymentId?.startsWith('dpl_sim_') ?? false;
-      items.push({
-        id: `dep-${d.id}`,
-        kind: 'deployment',
-        workspaceId: d.workspaceId,
-        workspaceName: d.workspaceName,
-        title: d.commitMessage || `Deploy ${d.branch}`,
-        subtitle: `Branch ${d.branch}${d.triggeredByUsername ? ` • @${d.triggeredByUsername}` : ''}`,
-        badge: isSim ? `${d.status} (SIM)` : d.status,
-        tone: d.status === 'ERROR' ? 'rose' : isSim ? 'amber' : 'emerald',
-        createdAt: d.createdAt,
-      });
-    }
-
     for (const ev of telemetry.events.slice(0, 6)) {
       items.push({
         id: `ev-${ev.id}`,
-        kind: 'webhook',
         workspaceId: ev.workspaceId,
         workspaceName: ev.workspaceName,
         title: ev.commitMessage || ev.eventType.replace(/_/g, ' '),
@@ -690,7 +588,7 @@ function HomeOverviewSection({
     return items
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, 5);
-  }, [L, telemetry.deployments, telemetry.events]);
+  }, [L, telemetry.events]);
 
   // Quick Import repos (prioritize unlinked repos, support inline filter)
   const quickImportRepos = useMemo(() => {
@@ -706,34 +604,34 @@ function HomeOverviewSection({
     return filtered.slice(0, 5);
   }, [repos, linkedRepoKeys, quickRepoFilter]);
 
-  const deploymentBars = [
+  const taskDistributionBars = [
     {
-      id: 'live',
-      label: L('Live Vercel Siap', 'Live Vercel Ready'),
-      count: deployStats.liveReady,
+      id: 'done',
+      label: L('Selesai & Merge', 'Done & Merged'),
+      count: taskCounts.done,
       colorClass: 'bg-emerald-400',
       textClass: 'text-emerald-300',
     },
     {
-      id: 'sim',
-      label: L('Simulasi Siap', 'Simulated Ready'),
-      count: deployStats.simulated,
-      colorClass: 'bg-amber-400',
-      textClass: 'text-amber-300',
+      id: 'review',
+      label: L('Dalam Review', 'In Review'),
+      count: taskCounts.in_review,
+      colorClass: 'bg-violet-400',
+      textClass: 'text-violet-300',
     },
     {
       id: 'active',
-      label: L('Build / Antrean', 'Building / Queued'),
-      count: deployStats.active,
+      label: L('Sedang Dikerjakan', 'In Progress'),
+      count: taskCounts.in_progress,
       colorClass: 'bg-cyan-400',
       textClass: 'text-cyan-300',
     },
     {
-      id: 'failed',
-      label: L('Gagal / Error', 'Failed / Error'),
-      count: deployStats.failed,
-      colorClass: 'bg-rose-400',
-      textClass: 'text-rose-300',
+      id: 'todo',
+      label: L('Backlog To Do', 'To Do Backlog'),
+      count: taskCounts.todo,
+      colorClass: 'bg-slate-400',
+      textClass: 'text-zinc-300',
     },
   ];
 
@@ -751,20 +649,6 @@ function HomeOverviewSection({
                   : L('GitHub Terputus', 'GitHub Disconnected')}
               </span>
             </span>
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border ${
-                currentUser.vercelConnected
-                  ? 'bg-cyan-500/12 border-cyan-500/25 text-cyan-300'
-                  : 'bg-white/[0.04] border-white/10 text-zinc-400'
-              }`}
-            >
-              <VercelIcon className="w-3 h-3" />
-              <span>
-                {currentUser.vercelConnected
-                  ? L('Vercel Terhubung', 'Vercel Linked')
-                  : L('Vercel Belum Terhubung', 'Vercel Unlinked')}
-              </span>
-            </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/12 border border-indigo-500/25 text-indigo-300 uppercase">
               <span>{capabilities?.mode || 'local'}</span>
             </span>
@@ -777,15 +661,15 @@ function HomeOverviewSection({
               <>
                 Telemetri real-time di{' '}
                 <strong className="text-zinc-200">{workspaces.length} proyek</strong>,{' '}
-                <strong className="text-zinc-200">{repos.length} repository</strong>, dan{' '}
-                <strong className="text-zinc-200">{deployStats.total} deployment</strong>.
+                <strong className="text-zinc-200">{totalTasks} tugas Kanban</strong>, dan{' '}
+                <strong className="text-zinc-200">{repos.length} repository GitHub</strong>.
               </>
             ) : (
               <>
                 Real-time telemetry across{' '}
                 <strong className="text-zinc-200">{workspaces.length} projects</strong>,{' '}
-                <strong className="text-zinc-200">{repos.length} repositories</strong>, and{' '}
-                <strong className="text-zinc-200">{deployStats.total} deployments</strong>.
+                <strong className="text-zinc-200">{totalTasks} Kanban tasks</strong>, and{' '}
+                <strong className="text-zinc-200">{repos.length} GitHub repositories</strong>.
               </>
             )}
           </p>
@@ -853,21 +737,30 @@ function HomeOverviewSection({
         <div className="cp-panel rounded-2xl p-5 flex items-end justify-between gap-2 overflow-hidden min-w-0">
           <div className="space-y-1.5 min-w-0">
             <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
-              {L('Deployment', 'Deployments')}
+              {L('Workspace Proyek', 'Project Workspaces')}
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-2xl font-bold text-indigo-300 font-mono tabular-nums">
-                {telemetry.loaded ? deployStats.total : '...'}
+                {workspaces.length}
               </span>
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-200 shrink-0">
-                {deployStats.successRate}% ok
+                {localOnlyProjects} {L('lokal', 'local')}
               </span>
             </div>
             <div className="text-[11px] text-zinc-400 truncate">
-              {deployStats.liveReady} live · {deployStats.simulated} sim · {deployStats.failed} err
+              {linkedReposCount} {L('terhubung GitHub', 'GitHub linked')} · {protectedCount}{' '}
+              {L('terproteksi', 'protected')}
             </div>
           </div>
-          <MiniSparkline values={sevenDayData.map((d) => d.deployments)} color="#818cf8" />
+          <MiniSparkline
+            values={[
+              Math.max(workspaces.length, 1),
+              localOnlyProjects,
+              linkedReposCount,
+              protectedCount,
+            ]}
+            color="#818cf8"
+          />
         </div>
 
         <div className="cp-panel rounded-2xl p-5 flex items-end justify-between gap-2 overflow-hidden min-w-0">
@@ -912,10 +805,9 @@ function HomeOverviewSection({
               </span>
             </div>
             <div className="text-[11px] text-zinc-400 truncate">
-              {L(
-                `${vercelLinkedProjects}/${Math.max(workspaces.length, 1)} proyek siap Vercel`,
-                `${vercelLinkedProjects}/${Math.max(workspaces.length, 1)} projects Vercel-ready`,
-              )}
+              {currentUser.githubConnected
+                ? L(`${repos.length} repo siap diimpor`, `${repos.length} repos available`)
+                : L('Opsional • Zero-Git aktif', 'Optional • Zero-Git ready')}
             </div>
           </div>
           <MiniSparkline
@@ -924,7 +816,6 @@ function HomeOverviewSection({
               repos.filter((r) => r.private).length,
               linkedReposCount,
               workspaces.length,
-              vercelLinkedProjects,
             ]}
             color="#fbbf24"
           />
@@ -944,8 +835,8 @@ function HomeOverviewSection({
               </h2>
               <p className="text-xs text-zinc-400 mt-0.5">
                 {L(
-                  'Tugas harian yang diperbarui, sinyal sinkronisasi webhook, dan deployment di seluruh proyek.',
-                  'Daily tasks updated, webhook sync signals, and deployments across all projects.',
+                  'Tugas harian yang diperbarui dan sinyal sinkronisasi di seluruh proyek.',
+                  'Daily tasks updated and synchronization signals across all projects.',
                 )}
               </p>
             </div>
@@ -969,7 +860,6 @@ function HomeOverviewSection({
                   [
                     { id: 'repos', label: L('Repo', 'Repos') },
                     { id: 'tasks', label: L('Tugas', 'Tasks') },
-                    { id: 'deploys', label: L('Deploy', 'Deploys') },
                   ] as const
                 ).map((mode) => (
                   <button
@@ -1061,15 +951,13 @@ function HomeOverviewSection({
                     deployments: [] as Deployment[],
                     events: [] as WebhookEvent[],
                   }))
-              ).map(({ workspace: ws, tasks: wsTasks, deployments: wsDeps, events: wsEvents }) => {
+              ).map(({ workspace: ws, tasks: wsTasks, events: wsEvents }) => {
                 const done = wsTasks.filter((t) => t.status === 'done').length;
                 const review = wsTasks.filter((t) => t.status === 'in_review').length;
                 const active = wsTasks.filter((t) => t.status === 'in_progress').length;
                 const todo = wsTasks.filter((t) => t.status === 'todo').length;
                 const total = wsTasks.length;
                 const pctDone = total > 0 ? Math.round((done / total) * 100) : 0;
-                const latest = wsDeps[0];
-                const isLatestSim = latest?.vercelDeploymentId?.startsWith('dpl_sim_') ?? false;
 
                 return (
                   <button
@@ -1094,20 +982,11 @@ function HomeOverviewSection({
                             <span>{L('terbuka', 'open')}</span>
                           </span>
                         )}
-                        {ws.vercelProjectId && (
-                          <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/25 text-indigo-300 font-mono text-[10px]">
-                            Vercel
-                          </span>
-                        )}
                       </div>
 
                       <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-400 shrink-0">
                         <span>
                           <strong className="text-white">{total}</strong> {L('tugas', 'tasks')}
-                        </span>
-                        <span>
-                          <strong className="text-indigo-300">{wsDeps.length}</strong>{' '}
-                          {L('deploy', 'deploys')}
                         </span>
                         <span>
                           <strong className="text-cyan-300">{wsEvents.length}</strong>{' '}
@@ -1161,25 +1040,10 @@ function HomeOverviewSection({
                       <span className="truncate">
                         {ws.githubOwner && ws.githubRepo
                           ? `${ws.githubOwner}/${ws.githubRepo}`
-                          : L('Belum ada repo GitHub terhubung', 'No GitHub repo linked')}
+                          : L('Workspace folder lokal (Zero-Git)', 'Local folder workspace (Zero-Git)')}
                       </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        {latest ? (
-                          <span
-                            className={
-                              latest.status === 'ERROR'
-                                ? 'text-rose-300'
-                                : isLatestSim
-                                  ? 'text-amber-300'
-                                  : 'text-emerald-300'
-                            }
-                          >
-                            {L('Deploy terakhir', 'Last deploy')}: {latest.status}
-                            {isLatestSim ? ' (SIM)' : ''}
-                          </span>
-                        ) : (
-                          <span>{L('Belum ada deploy', 'No deploys yet')}</span>
-                        )}
+                      <span className="inline-flex items-center gap-1.5 text-zinc-400 group-hover:text-white transition">
+                        <span>{L('Buka proyek', 'Open project')}</span>
                         <ArrowRight className="w-3 h-3 text-zinc-500 group-hover:text-white transition" />
                       </span>
                     </div>
@@ -1265,22 +1129,22 @@ function HomeOverviewSection({
             </div>
           </div>
 
-          {/* Bottom: Deployment Outcomes Horizontal Bar Chart */}
+          {/* Bottom: Cross-Project Task Status Distribution */}
           <div className="pt-4 border-t border-white/8 space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-zinc-200">
-                {L('Hasil Deployment', 'Deployment Outcomes')}
+                {L('Ringkasan Status Tugas', 'Task Status Breakdown')}
               </span>
               <span className="font-mono text-[11px] text-zinc-500">
-                {L(`${deployStats.total} total eksekusi`, `${deployStats.total} total runs`)}
+                {L(`${totalTasks} total tugas`, `${totalTasks} total tasks`)}
               </span>
             </div>
 
             <div className="space-y-2.5">
-              {deploymentBars.map((bar) => {
+              {taskDistributionBars.map((bar) => {
                 const pct =
-                  deployStats.total > 0
-                    ? Math.round((bar.count / deployStats.total) * 100)
+                  totalTasks > 0
+                    ? Math.round((bar.count / totalTasks) * 100)
                     : 0;
                 return (
                   <div key={bar.id} className="space-y-1">
@@ -1412,8 +1276,8 @@ function HomeOverviewSection({
               </h2>
               <p className="text-xs text-zinc-400 mt-0.5">
                 {L(
-                  'Deployment dan sinyal webhook terbaru di seluruh workspace.',
-                  'Latest deployments and webhook signals across workspaces.',
+                  'Sinyal sinkronisasi Gatekeeper & webhook terbaru di seluruh workspace.',
+                  'Latest Gatekeeper and webhook sync signals across workspaces.',
                 )}
               </p>
             </div>
@@ -1429,8 +1293,8 @@ function HomeOverviewSection({
           {recentPulse.length === 0 ? (
             <div className="p-6 rounded-xl bg-zinc-950/80 border border-dashed border-white/10 text-center text-xs text-zinc-500">
               {L(
-                'Belum ada deployment atau sinyal webhook. Jalankan deploy atau push commit bertag untuk melihat telemetri langsung di sini.',
-                'No deployments or webhook signals yet. Trigger a deploy or push a tagged commit to see live telemetry here.',
+                'Belum ada sinyal Gatekeeper atau webhook. Push commit bertag atau uji simulator untuk melihat telemetri langsung di sini.',
+                'No Gatekeeper or webhook signals yet. Push a tagged commit or test the simulator to see live telemetry here.',
               )}
             </div>
           ) : (
@@ -1439,12 +1303,7 @@ function HomeOverviewSection({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() =>
-                    void onEnterProject(
-                      item.workspaceId,
-                      item.kind === 'deployment' ? 'deployments' : 'gatekeeper',
-                    )
-                  }
+                  onClick={() => void onEnterProject(item.workspaceId, 'gatekeeper')}
                   className="w-full text-left p-3 rounded-xl bg-zinc-950/90 hover:bg-zinc-950 border border-white/8 hover:border-indigo-500/35 transition flex items-start justify-between gap-3 cursor-pointer"
                 >
                   <div className="min-w-0 space-y-0.5">
@@ -1899,14 +1758,14 @@ function ProjectsDirectorySection({
                 <>
                   Apakah Anda yakin ingin menghapus{' '}
                   <strong className="text-white">{deletingWs.name}</strong>? Semua tugas Kanban,
-                  log Gatekeeper, riwayat deployment, dan undangan untuk workspace ini di dalam
+                  log Gatekeeper, snapshot Zero-Git, dan undangan untuk workspace ini di dalam
                   CodePulse akan dihapus secara permanen.
                 </>
               ) : (
                 <>
                   Are you sure you want to delete{' '}
                   <strong className="text-white">{deletingWs.name}</strong>? All Kanban tasks,
-                  Gatekeeper logs, deployment history, and invitations for this workspace inside
+                  Gatekeeper logs, Zero-Git snapshots, and invitations for this workspace inside
                   CodePulse will be permanently removed.
                 </>
               )}
@@ -1914,13 +1773,12 @@ function ProjectsDirectorySection({
             <p className="text-[11px] text-zinc-500 leading-relaxed">
               {locale === 'id' ? (
                 <>
-                  Repository GitHub asli dan proyek cloud Vercel Anda <strong>tidak</strong> akan
-                  dihapus.
+                  Folder lokal di komputer dan repository GitHub asli Anda <strong>tidak</strong>{' '}
+                  akan dihapus.
                 </>
               ) : (
                 <>
-                  Your actual GitHub repository and Vercel cloud project will <strong>not</strong>{' '}
-                  be deleted.
+                  Your local folder and actual GitHub repository will <strong>not</strong> be deleted.
                 </>
               )}
             </p>
@@ -2228,14 +2086,12 @@ function RepositoriesSection({
 
 interface AggregatedActivityItem {
   id: string;
-  kind: 'webhook' | 'deployment';
   workspaceId: string;
   workspaceName: string;
   branch: string | null;
-  eventType?: string;
-  blocked?: boolean;
+  eventType: string;
+  blocked: boolean;
   statusTransition?: string | null;
-  deployStatus?: string;
   subtitle: string;
   tone: 'emerald' | 'rose' | 'indigo' | 'cyan';
   createdAt: string;
@@ -2284,9 +2140,6 @@ function ActivityLogsSection({
   }, [workspaces]);
 
   function formatActivityTitle(item: AggregatedActivityItem): string {
-    if (item.kind === 'deployment') {
-      return L(`Deployment Vercel (${item.branch})`, `Vercel deployment (${item.branch})`);
-    }
     if (item.blocked) {
       return L(`Direct push diblokir di ${item.branch}`, `Direct push blocked on ${item.branch}`);
     }
@@ -2300,7 +2153,6 @@ function ActivityLogsSection({
   }
 
   function formatActivityBadge(item: AggregatedActivityItem): string {
-    if (item.kind === 'deployment') return item.deployStatus || '';
     if (item.blocked) return L('DIBLOKIR 403', 'BLOCKED 403');
     return item.statusTransition || item.eventType || '';
   }
@@ -2313,8 +2165,8 @@ function ActivityLogsSection({
         </h1>
         <p className="text-xs sm:text-sm text-zinc-400 mt-1">
           {L(
-            'Catatan real-time terpadu untuk webhook GitHub, merge Gatekeeper, direct push yang diblokir, dan deployment Vercel di seluruh proyek Anda.',
-            'Unified real-time ledger of GitHub webhooks, Gatekeeper merges, blocked direct pushes, and Vercel deployments across all your projects.',
+            'Catatan real-time terpadu untuk webhook GitHub, merge Gatekeeper, dan direct push yang diblokir di seluruh proyek Anda.',
+            'Unified real-time ledger of GitHub webhooks, Gatekeeper merges, and blocked direct pushes across all your projects.',
           )}
         </p>
       </div>
@@ -2327,8 +2179,8 @@ function ActivityLogsSection({
           </div>
           <p className="text-xs text-zinc-400">
             {L(
-              'Buat atau impor proyek terlebih dahulu untuk melacak commit, merge, dan deployment di sini.',
-              'Create or import a project first to track commits, merges, and deployments here.',
+              'Buat atau impor proyek terlebih dahulu untuk melacak commit, merge, dan sinkronisasi tim di sini.',
+              'Create or import a project first to track commits, merges, and team sync activity here.',
             )}
           </p>
           <button
@@ -2350,8 +2202,8 @@ function ActivityLogsSection({
           </div>
           <p className="text-xs text-zinc-400 max-w-md mx-auto">
             {L(
-              `Belum ada commit webhook, review Gatekeeper, atau deployment Vercel yang tercatat di dalam ${workspaces.length} proyek aktif Anda.`,
-              `No webhook commits, Gatekeeper reviews, or Vercel deployments recorded yet inside your ${workspaces.length} active project(s).`,
+              `Belum ada commit webhook atau review Gatekeeper yang tercatat di dalam ${workspaces.length} proyek aktif Anda.`,
+              `No webhook commits or Gatekeeper reviews recorded yet inside your ${workspaces.length} active project(s).`,
             )}
           </p>
         </div>
@@ -2366,8 +2218,6 @@ function ActivityLogsSection({
                 <span className="p-2 rounded-xl bg-zinc-950 border border-white/10 shrink-0 mt-0.5">
                   {item.tone === 'rose' ? (
                     <Ban className="w-4 h-4 text-rose-400" />
-                  ) : item.kind === 'deployment' ? (
-                    <Rocket className="w-4 h-4 text-emerald-400" />
                   ) : (
                     <GitMerge className="w-4 h-4 text-indigo-400" />
                   )}
@@ -2399,12 +2249,7 @@ function ActivityLogsSection({
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    void onEnterProject(
-                      item.workspaceId,
-                      item.kind === 'deployment' ? 'deployments' : 'gatekeeper',
-                    )
-                  }
+                  onClick={() => void onEnterProject(item.workspaceId, 'gatekeeper')}
                   className="text-[11px] font-medium text-indigo-300 hover:text-white cursor-pointer"
                 >
                   {L('Buka →', 'Open →')}
@@ -2525,15 +2370,14 @@ function SetupGuideSection({
               <>
                 Hak akses berlaku per workspace proyek, bukan secara global. Membuat workspace
                 menjadikan Anda <strong>Project Lead</strong> proyek tersebut (membuka akses kunci
-                repo, <em>Approve &amp; Merge</em>, dan deploy produksi Vercel), sementara workspace
-                lain tetap independen.
+                repo dan <em>Approve &amp; Merge</em>), sementara workspace lain tetap independen.
               </>
             ) : (
               <>
                 Your permissions apply per project workspace rather than globally. Creating a
                 workspace makes you that project&apos;s <strong>Project Lead</strong> (unlocking
-                repo locking, <em>Approve &amp; Merge</em>, and production Vercel deploys), while
-                keeping your other workspaces independent.
+                repo locking and <em>Approve &amp; Merge</em>), while keeping your other workspaces
+                independent.
               </>
             )}
           </p>
@@ -2563,26 +2407,27 @@ function SetupGuideSection({
         <div className="cp-panel rounded-2xl p-6 space-y-3 lg:col-span-2">
           <h2 className="text-base font-semibold text-white">
             {L(
-              '5. Deployment Vercel Langsung & Auto-Deploy saat Merge',
-              '5. Live Vercel Deployments & Auto-Deploy on Merge',
+              '5. Sinkronisasi Zero-Git Lokal & Pratinjau Tim Privat',
+              '5. Local Zero-Git Sync & Private Team Preview',
             )}
           </h2>
           <p className="text-xs text-zinc-400 leading-relaxed">
             {locale === 'id' ? (
               <>
-                Tautkan token Vercel terenkripsi Anda sekali saja di{' '}
-                <strong>Integrasi &amp; Vault</strong>, lalu hubungkan setiap workspace proyek ke
-                proyek Vercel-nya langsung di tab <strong>Deployment</strong>.
+                Tidak perlu akun hosting eksternal saat uji coba tim. Gunakan{' '}
+                <strong>Zero-Git Sync</strong> untuk berbagi kode folder lokal 1-klik lewat sidik
+                jari SHA-256, lalu gunakan <strong>Team Preview</strong> agar seluruh anggota dapat
+                membangun dan menguji aplikasi terisolasi langsung di dalam CodePulse.
               </>
             ) : (
               <>
-                Link your encrypted Vercel token once in <strong>Integrations &amp; Vault</strong>,
-                then connect each project workspace to its Vercel project directly inside the{' '}
-                <strong>Deployments</strong> tab.
+                No external hosting accounts required during team testing. Use{' '}
+                <strong>Zero-Git Sync</strong> to push and pull local project folders in 1 click via
+                SHA-256 fingerprinting, then launch <strong>Team Preview</strong> so teammates can
+                build and test the app isolated inside CodePulse.
               </>
             )}
           </p>
-          <VercelTokenGuide />
         </div>
       </div>
     </div>

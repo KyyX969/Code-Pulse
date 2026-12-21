@@ -4,10 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Eye,
-  EyeOff,
   FolderGit2,
-  KeyRound,
   Lock,
   Plus,
   Search,
@@ -36,7 +33,6 @@ import {
   type SelectedLocalFolder,
 } from './LocalFolderPickerBox.tsx';
 import { RepoListSkeleton } from './LoadingUI.tsx';
-import { VercelIcon } from './VercelIcon.tsx';
 
 interface OnboardingViewProps {
   currentUser: PublicUser;
@@ -60,7 +56,6 @@ export function OnboardingView({
   repos,
   reposLoading,
   pendingInviteCode,
-  onUserUpdated,
   onImportRepo,
   onWorkspaceCreated,
   onInviteAccepted,
@@ -73,11 +68,6 @@ export function OnboardingView({
     if (pendingInviteCode) return 'invite';
     return currentUser.githubConnected ? 'import' : 'blank';
   });
-
-  // Step 1: Optional Vercel Vault
-  const [vercelToken, setVercelToken] = useState('');
-  const [showToken, setShowToken] = useState(false);
-  const [savingVercel, setSavingVercel] = useState(false);
 
   // Step 2: Import / Create / Join
   const [repoQuery, setRepoQuery] = useState('');
@@ -99,34 +89,6 @@ export function OnboardingView({
       );
     })
     .slice(0, 6);
-
-  async function handleLinkVercel(e: React.FormEvent) {
-    e.preventDefault();
-    if (!vercelToken.trim()) return;
-    setSavingVercel(true);
-    try {
-      const { user } = await api.linkVercelToken(vercelToken.trim());
-      onUserUpdated(user);
-      setVercelToken('');
-      setShowToken(false);
-      onToast(
-        'success',
-        L(
-          'Token Vercel berhasil dienkripsi (AES-256-GCM) dan ditautkan ke Vault Anda.',
-          'Vercel token encrypted (AES-256-GCM) and linked to your vault.',
-        ),
-      );
-    } catch (err) {
-      onToast(
-        'error',
-        err instanceof Error
-          ? err.message
-          : L('Gagal menyimpan token Vercel', 'Failed to save Vercel token'),
-      );
-    } finally {
-      setSavingVercel(false);
-    }
-  }
 
   async function handleQuickImport(repo: GitHubRepoItem) {
     setImportingId(repo.id);
@@ -293,12 +255,12 @@ export function OnboardingView({
             <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto">
               {step === 1
                 ? L(
-                    'Verifikasi identitas baru Anda dan hubungkan GitHub & Vercel secara opsional agar workspace pertama siap menjalankan pipeline.',
-                    'Verify your new identity and optionally connect GitHub & Vercel so your first workspace is pipeline-ready.',
+                    'Verifikasi identitas baru Anda dan hubungkan GitHub secara opsional jika ingin mengimpor repository.',
+                    'Verify your new identity and optionally connect GitHub if you plan to import repositories.',
                   )
                 : L(
-                    'Impor repository GitHub yang sudah ada, buat workspace proyek baru, atau bergabung ke tim dengan kode undangan.',
-                    'Import an existing GitHub repository, create a fresh project workspace, or join your team with an invite code.',
+                    'Impor repository GitHub yang sudah ada, buat atau unggah folder proyek lokal, atau bergabung dengan kode undangan.',
+                    'Import a GitHub repository, create or upload a local project folder, or join with an invite code.',
                   )}
             </p>
 
@@ -420,76 +382,6 @@ export function OnboardingView({
                       <span className="text-[11px] font-mono text-zinc-500 shrink-0">
                         {L('Env OAuth belum diatur', 'OAuth env unset')}
                       </span>
-                    )}
-                  </div>
-
-                  {/* Optional Vercel Vault Card */}
-                  <div className="p-4 rounded-xl bg-zinc-950/80 border border-white/10 space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0">
-                          <VercelIcon className="w-4 h-4 text-white" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold text-white">
-                              {L('Vault Deployment Vercel', 'Vercel Deployment Vault')}
-                            </span>
-                            <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">
-                              {L('Opsional', 'Optional')}
-                            </span>
-                          </div>
-                          <p className="text-xs text-zinc-400">
-                            {L(
-                              'Deploy proyek langsung dari CodePulse dengan kredensial terenkripsi AES-256-GCM.',
-                              'Deploy projects directly from CodePulse with AES-256-GCM encrypted credentials.',
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                      {currentUser.vercelConnected && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-300 text-[11px] font-semibold shrink-0">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          {L('Tertaut', 'Linked')}
-                        </span>
-                      )}
-                    </div>
-
-                    {!currentUser.vercelConnected && (
-                      <form onSubmit={handleLinkVercel} className="flex flex-col sm:flex-row gap-2">
-                        <div className="relative flex-1">
-                          <KeyRound className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type={showToken ? 'text' : 'password'}
-                            value={vercelToken}
-                            onChange={(e) => setVercelToken(e.target.value)}
-                            placeholder={L(
-                              'Tempel Personal Access Token Vercel (opsional)...',
-                              'Paste Vercel Personal Access Token (optional)...',
-                            )}
-                            className="w-full pl-9 pr-9 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs font-mono text-white placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowToken((prev) => !prev)}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer"
-                            aria-label={L('Tampilkan atau sembunyikan token', 'Toggle token visibility')}
-                          >
-                            {showToken ? (
-                              <EyeOff className="w-3.5 h-3.5" />
-                            ) : (
-                              <Eye className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-                        <button
-                          type="submit"
-                          disabled={savingVercel || !vercelToken.trim()}
-                          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-45 shrink-0"
-                        >
-                          {savingVercel ? L('Menyimpan...', 'Saving...') : L('Tautkan Token', 'Link Token')}
-                        </button>
-                      </form>
                     )}
                   </div>
 
