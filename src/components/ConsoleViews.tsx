@@ -530,7 +530,7 @@ function HomeOverviewSection({
       cta:
         protectedCount > 0
           ? L(`${protectedCount} terkunci`, `${protectedCount} locked`)
-          : L('Zero-Git', 'Zero-Git'),
+          : L('Sinkronisasi Lokal', 'Local Sync'),
       onClick: workspaces.length > 0 ? () => onNavigateSection('projects') : onOpenNewWorkspaceModal,
     },
   ];
@@ -789,7 +789,7 @@ function HomeOverviewSection({
             <div className="text-[11px] text-zinc-400 truncate">
               {currentUser.githubConnected
                 ? L(`${repos.length} repo siap diimpor`, `${repos.length} repos available`)
-                : L('Opsional • Zero-Git aktif', 'Optional • Zero-Git ready')}
+                : L('Opsional • Upload Lokal aktif', 'Optional • Local Sync ready')}
             </div>
           </div>
           <MiniSparkline
@@ -1022,7 +1022,7 @@ function HomeOverviewSection({
                       <span className="truncate">
                         {ws.githubOwner && ws.githubRepo
                           ? `${ws.githubOwner}/${ws.githubRepo}`
-                          : L('Workspace folder lokal (Zero-Git)', 'Local folder workspace (Zero-Git)')}
+                          : L('Proyek folder lokal', 'Local folder project')}
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-zinc-400 group-hover:text-white transition">
                         <span>{L('Buka proyek', 'Open project')}</span>
@@ -1574,10 +1574,10 @@ function ProjectsDirectorySection({
                       window.localStorage.getItem(`${FOLDER_STORAGE_PREFIX}${ws.id}`) ? (
                       <span className="inline-flex items-center gap-1 text-emerald-300">
                         <FolderSync className="w-3 h-3" />
-                        {L('Folder Lokal (Zero-Git)', 'Local Folder (Zero-Git)')}
+                        {L('Folder Lokal', 'Local Folder')}
                       </span>
                     ) : (
-                      <span>{L('Mode Zero-Git / Tanpa Repo', 'Zero-Git / Local Mode')}</span>
+                      <span>{L('Proyek Lokal / Tanpa Repo', 'Local Project / No Repo')}</span>
                     )}
                     <span>&bull;</span>
                     <span>
@@ -1599,21 +1599,21 @@ function ProjectsDirectorySection({
                       onClick={() => void onEnterProject(ws.id, 'sync')}
                       className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-[11px] text-emerald-300 cursor-pointer"
                     >
-                      Zero-Git
+                      {L('Sinkronisasi', 'Sync')}
                     </button>
                     <button
                       type="button"
                       onClick={() => void onEnterProject(ws.id, 'preview')}
                       className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/25 text-[11px] text-cyan-300 cursor-pointer"
                     >
-                      Preview
+                      {L('Pratinjau', 'Preview')}
                     </button>
                     <button
                       type="button"
                       onClick={() => void onEnterProject(ws.id, 'gatekeeper')}
                       className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-[11px] text-zinc-300 cursor-pointer"
                     >
-                      Gatekeeper
+                      {L('Review & Merge', 'Review & Merge')}
                     </button>
                     <button
                       type="button"
@@ -1732,14 +1732,14 @@ function ProjectsDirectorySection({
                 <>
                   Apakah Anda yakin ingin menghapus{' '}
                   <strong className="text-white">{deletingWs.name}</strong>? Semua tugas Kanban,
-                  log Gatekeeper, snapshot Zero-Git, dan undangan untuk workspace ini di dalam
+                  log review, riwayat sinkronisasi, dan undangan untuk workspace ini di dalam
                   CodePulse akan dihapus secara permanen.
                 </>
               ) : (
                 <>
                   Are you sure you want to delete{' '}
                   <strong className="text-white">{deletingWs.name}</strong>? All Kanban tasks,
-                  Gatekeeper logs, Zero-Git snapshots, and invitations for this workspace inside
+                  review logs, sync history, and invitations for this workspace inside
                   CodePulse will be permanently removed.
                 </>
               )}

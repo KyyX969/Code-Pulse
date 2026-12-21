@@ -1647,13 +1647,13 @@ export function App() {
                   {locale === 'id' ? (
                     <>
                       Buat workspace proyek pertamamu untuk mengunggah folder proyek atau
-                      menghubungkan GitHub, mengatur papan Kanban, sinkronisasi Zero-Git, dan
+                      menghubungkan GitHub, mengatur papan Kanban, Sinkronisasi Proyek, dan
                       Team Preview privat.
                     </>
                   ) : (
                     <>
                       Create your first project workspace to upload a local project or connect
-                      GitHub, organize Kanban tasks, run Zero-Git Sync, and test with Team Preview.
+                      GitHub, organize Kanban tasks, run Project Sync, and test with Team Preview.
                     </>
                   )}
                 </p>
@@ -1810,8 +1810,8 @@ export function App() {
               'success',
               uploadedFilesCount > 0
                 ? L(
-                    `Proyek "${ws.name}" dibuat & ${uploadedFilesCount} berkas lokal berhasil diunggah ke Zero-Git!`,
-                    `Project "${ws.name}" created & ${uploadedFilesCount} local files uploaded to Zero-Git!`,
+                    `Proyek "${ws.name}" dibuat & ${uploadedFilesCount} berkas lokal berhasil diunggah ke proyek!`,
+                    `Project "${ws.name}" created & ${uploadedFilesCount} local files uploaded to project!`,
                   )
                 : L(`Proyek "${ws.name}" berhasil dibuat!`, `Project "${ws.name}" created!`),
             );

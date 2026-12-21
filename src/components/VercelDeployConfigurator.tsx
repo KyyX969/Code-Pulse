@@ -382,8 +382,8 @@ export function VercelDeployConfigurator({
         onToast(
           'info',
           L(
-            'Snapshot diunggah ke Vercel! Sedang membangun deployment produksi...',
-            'Snapshot uploaded to Vercel! Building production deployment...',
+            'Kode diunggah ke Vercel! Sedang membangun deployment produksi...',
+            'Code uploaded to Vercel! Building production deployment...',
           ),
         );
       }

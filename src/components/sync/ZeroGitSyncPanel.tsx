@@ -467,12 +467,12 @@ export function ZeroGitSyncPanel({
               <p className="text-xs text-zinc-400">
                 {sync.snapshots.length === 0
                   ? L(
-                      'Belum ada snapshot Zero-Git yang diunggah di proyek ini. Unggah snapshot pertama Anda di halaman Push & Pull.',
-                      'No Zero-Git snapshots pushed yet in this project. Push your first snapshot on the Push & Pull page.',
+                      'Belum ada versi proyek yang di-Push. Kirim versi pertama Anda di halaman Push & Pull.',
+                      'No project versions pushed yet. Push your first version on the Push & Pull page.',
                     )
                   : L(
-                      'Tidak ada snapshot yang cocok dengan filter pencarian.',
-                      'No snapshots match your search filter.',
+                      'Tidak ada versi yang cocok dengan filter pencarian.',
+                      'No versions match your search filter.',
                     )}
               </p>
               {sync.snapshots.length === 0 && onChangeSubTab && (
@@ -672,12 +672,12 @@ export function ZeroGitSyncPanel({
               <p>
                 {sync.localFolder
                   ? L(
-                      'Tidak ada perbedaan berkas antara folder lokal dan snapshot terpilih.',
-                      'No file differences between your local folder and the selected snapshot.',
+                      'Tidak ada perbedaan berkas antara folder lokal dan versi tim terpilih.',
+                      'No file differences between your local folder and the selected team version.',
                     )
                   : L(
-                      'Pilih folder proyek lokal di atas untuk melihat daftar perubahan berkas SHA-256.',
-                      'Select a local project folder above to inspect SHA-256 file changes.',
+                      'Pilih folder proyek lokal di atas untuk melihat daftar file yang berubah.',
+                      'Select a local project folder above to inspect changed files.',
                     )}
               </p>
             </div>
@@ -736,7 +736,7 @@ export function ZeroGitSyncPanel({
               <FileCode2 className="w-4 h-4 text-cyan-400 shrink-0" />
               <span className="truncate">
                 {sync.inspectedFile ||
-                  L('Pratinjau Perbandingan Baris (Diff Engine)', 'Line-by-Line Diff Preview')}
+                  L('Pratinjau Perbandingan Baris Kode', 'Line-by-Line Diff Preview')}
               </span>
             </h2>
           </div>

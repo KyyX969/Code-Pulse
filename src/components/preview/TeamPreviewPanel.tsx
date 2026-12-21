@@ -163,7 +163,7 @@ export function TeamPreviewPanel({
         'info',
         L(
           'Kompilasi lokal & kompresi .zip otomatis berjalan di CodePulse Desktop (.exe).',
-          'Local compilation & .zip snapshot building runs in CodePulse Desktop (.exe).',
+          'Local compilation & .zip preview packaging runs in CodePulse Desktop (.exe).',
         ),
       );
       return;
@@ -480,7 +480,7 @@ export function TeamPreviewPanel({
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
               <h2 className="text-sm font-semibold text-white flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span>{L('Log Builder Rust', 'Rust Builder Output')}</span>
+                <span>{L('Log Proses Build', 'Build Output Logs')}</span>
               </h2>
               <span className="text-[11px] font-mono text-zinc-500">
                 {building ? L('Membangun...', 'Building...') : L('Siaga', 'Standby')}
@@ -490,8 +490,8 @@ export function TeamPreviewPanel({
             {buildLogs.length === 0 ? (
               <div className="h-56 rounded-xl bg-[#06070b] border border-white/10 p-5 flex items-center justify-center text-center text-xs text-zinc-500">
                 {L(
-                  'Output kompilasi Rust & kompresi .zip akan mengalir di terminal ini saat Anda memulai Build.',
-                  'Rust build & .zip packaging logs will stream here once you trigger a build.',
+                  'Log kompilasi & pengemasan pratinjau akan tampil di sini saat Anda memulai Build.',
+                  'Compilation & .zip packaging logs will stream here once you trigger a build.',
                 )}
               </div>
             ) : (
@@ -540,8 +540,8 @@ export function TeamPreviewPanel({
             </h1>
             <p className="text-xs text-zinc-400">
               {L(
-                'Jalankan snapshot build rekan tim secara instan di dalam layar pratinjau CodePulse atau unduh arsip .zip.',
-                'Launch any teammate build snapshot directly inside CodePulse’s isolated preview frame or download its .zip bundle.',
+                'Jalankan build aplikasi rekan tim secara instan di layar pratinjau CodePulse atau unduh arsip .zip.',
+                'Launch any teammate build directly inside CodePulse preview or download its .zip bundle.',
               )}
             </p>
           </div>
@@ -591,10 +591,10 @@ export function TeamPreviewPanel({
               <p>
                 {previews.length === 0
                   ? L(
-                      'Belum ada Team Snapshot Preview. Buat build pertama Anda untuk membagikan pratinjau internal kepada tim.',
-                      'No Team Snapshot Previews yet. Create your first build to share an internal preview with teammates.',
+                      'Belum ada build pratinjau tim. Buat build pertama Anda untuk membagikan pratinjau aplikasi ke tim.',
+                      'No team preview builds yet. Create your first build to share an app preview with teammates.',
                     )
-                  : L('Tidak ada snapshot yang cocok dengan filter.', 'No snapshots match that filter.')}
+                  : L('Tidak ada build yang cocok dengan filter.', 'No builds match that filter.')}
               </p>
               {previews.length === 0 && onChangeSubTab && (
                 <button
@@ -711,7 +711,7 @@ export function TeamPreviewPanel({
                 aria-label={L('Pilih versi preview', 'Select preview version')}
                 className="h-8 px-2.5 rounded-lg bg-zinc-900 border border-white/10 text-xs text-white focus:outline-none focus:border-cyan-500 cursor-pointer max-w-[220px]"
               >
-                <option value="">{L('Pilih versi snapshot...', 'Pick snapshot version...')}</option>
+                <option value="">{L('Pilih versi build...', 'Pick build version...')}</option>
                 {previews.map((p) => (
                   <option key={p.id} value={p.id}>
                     v{p.version} — {p.label}
@@ -817,8 +817,8 @@ export function TeamPreviewPanel({
               </div>
               <p className="text-xs text-zinc-500 leading-relaxed">
                 {L(
-                  'Pilih snapshot dari menu di atas, buka halaman Snapshot Build, atau jalankan Build & Publish untuk menampilkan aplikasi secara terisolasi di jendela ini.',
-                  'Pick a snapshot version above, open the Build Snapshots page, or run Build & Publish to launch the app isolated right here.',
+                  'Pilih build dari menu di atas, buka halaman Daftar Build, atau buat build baru untuk menjalankan pratinjau aplikasi secara terisolasi di jendela ini.',
+                  'Pick a build version above, open the Build List page, or run a new build to preview the app isolated right here.',
                 )}
               </p>
               {onChangeSubTab && (
@@ -829,7 +829,7 @@ export function TeamPreviewPanel({
                     className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                   >
                     <Clock className="w-3.5 h-3.5 shrink-0" />
-                    <span>{L('Lihat Daftar Snapshot', 'Browse Snapshots')}</span>
+                    <span>{L('Lihat Daftar Build', 'Browse Builds')}</span>
                   </button>
                   <button
                     type="button"

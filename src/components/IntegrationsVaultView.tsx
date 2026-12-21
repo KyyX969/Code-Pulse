@@ -94,7 +94,7 @@ export function IntegrationsVaultView({
                 <span>
                   {currentUser.githubConnected
                     ? L('GitHub Opsional: Terhubung', 'Optional GitHub: Connected')
-                    : L('Mode Zero-Git Lokal Siap', 'Local Zero-Git Ready')}
+                    : L('Mode Proyek Lokal Siap', 'Local Project Ready')}
                 </span>
               </span>
             </div>
@@ -144,7 +144,7 @@ export function IntegrationsVaultView({
             <div className="text-[11px] text-zinc-500">
               {currentUser.githubConnected
                 ? L('Token OAuth aktif', 'OAuth token active')
-                : L('Opsional — Zero-Git tetap berjalan', 'Optional — Zero-Git active')}
+                : L('Opsional — Sinkronisasi Lokal aktif', 'Optional — Local Sync active')}
             </div>
           </div>
 
@@ -183,8 +183,8 @@ export function IntegrationsVaultView({
               </div>
               <p className="text-xs text-zinc-400 mt-0.5">
                 {L(
-                  'Dipakai hanya jika tim ingin mengimpor repository GitHub atau menghubungkan webhook PR. Folder lokal tetap berjalan via Zero-Git Sync.',
-                  'Only needed if your team wants to import GitHub repositories or connect PR webhooks. Local folders work seamlessly via Zero-Git Sync.',
+                  'Dipakai hanya jika tim ingin mengimpor repository GitHub atau menghubungkan webhook PR. Folder lokal tetap berjalan via Sinkronisasi Proyek.',
+                  'Only needed if your team wants to import GitHub repositories or connect PR webhooks. Local folders work seamlessly via Project Sync.',
                 )}
               </p>
             </div>

@@ -38,7 +38,7 @@ export function useTauriEvents({
         onSyncPushed?.(msg.snapshot);
         if (msg.snapshot.authorId !== currentUser.id) {
           void notify(
-            L('CodePulse • Zero-Git Push Baru', 'CodePulse • New Zero-Git Push'),
+            L('CodePulse • Push Proyek Baru', 'CodePulse • New Project Push'),
             L(
               `@${msg.snapshot.authorUsername} mengunggah v${msg.snapshot.version}: "${msg.snapshot.message}" (${msg.snapshot.changedCount} perubahan)`,
               `@${msg.snapshot.authorUsername} pushed v${msg.snapshot.version}: "${msg.snapshot.message}" (${msg.snapshot.changedCount} changes)`,

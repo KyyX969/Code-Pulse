@@ -129,7 +129,7 @@ export function useZeroGitSync({ workspaceId, workspaceName, onToast }: UseZeroG
         'error',
         err instanceof Error
           ? err.message
-          : L('Gagal memuat riwayat snapshot tim.', 'Failed to load team snapshot history.'),
+          : L('Gagal memuat riwayat versi tim.', 'Failed to load team version history.'),
       );
     } finally {
       setRefreshingList(false);
@@ -257,8 +257,8 @@ export function useZeroGitSync({ workspaceId, workspaceName, onToast }: UseZeroG
           onToast(
             'info',
             L(
-              `Pemindaian SHA-256 selesai: ${manifest.length} berkas dipindai dalam ${elapsed} ms.`,
-              `SHA-256 scan finished: ${manifest.length} files hashed in ${elapsed} ms.`,
+              `Pemindaian selesai: ${manifest.length} berkas diperiksa dalam ${elapsed} ms.`,
+              `Folder scan finished: ${manifest.length} files checked in ${elapsed} ms.`,
             ),
           );
         }
@@ -280,7 +280,7 @@ export function useZeroGitSync({ workspaceId, workspaceName, onToast }: UseZeroG
     if (!isDesktop) return;
     try {
       const picked = await pickLocalProjectFolder(
-        L('Pilih Folder Proyek Lokal untuk Zero-Git Sync', 'Select Local Project Folder for Zero-Git Sync'),
+        L('Pilih Folder Proyek Lokal', 'Select Local Project Folder'),
       );
       if (!picked) return;
       window.localStorage.setItem(`${FOLDER_STORAGE_PREFIX}${workspaceId}`, picked);
@@ -415,7 +415,7 @@ export function useZeroGitSync({ workspaceId, workspaceName, onToast }: UseZeroG
 
         const snapshot = await pushZeroGitSnapshotWithChunking({
           workspaceId,
-          message: message.trim() || L('Sinkronisasi snapshot lokal', 'Local snapshot sync'),
+          message: message.trim() || L('Pembaruan file lokal', 'Local file update'),
           taskCode: taskCode || null,
           manifest: localManifest,
           payloads,
@@ -439,7 +439,7 @@ export function useZeroGitSync({ workspaceId, workspaceName, onToast }: UseZeroG
           'error',
           err instanceof Error
             ? err.message
-            : L('Gagal mengunggah Zero-Git Snapshot.', 'Failed to push Zero-Git Snapshot.'),
+            : L('Gagal mengirim (Push) file proyek.', 'Failed to Push project files.'),
         );
         return false;
       } finally {

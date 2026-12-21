@@ -119,7 +119,7 @@ export function LocalFolderPickerBox({
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <label className="block text-xs font-medium text-zinc-300">
-          {L('Upload Folder Proyek Lokal (Zero-Git)', 'Upload Local Project Folder (Zero-Git)')}
+          {L('Upload Folder Proyek Lokal', 'Upload Local Project Folder')}
         </label>
         <span className="text-[10px] font-mono text-zinc-500">
           {L('Opsional • Tanpa GitHub', 'Optional • No GitHub needed')}
@@ -160,13 +160,13 @@ export function LocalFolderPickerBox({
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-emerald-200">
               {scanning
-                ? L('Memindai folder & SHA-256...', 'Scanning folder & SHA-256...')
+                ? L('Memindai isi folder...', 'Scanning folder files...')
                 : L('Pilih Folder Proyek dari Komputer', 'Pick Local Project Folder')}
             </div>
             <div className="text-[11px] text-zinc-400 mt-0.5">
               {L(
-                'Mengabaikan node_modules/.git/dist otomatis & mengunggah snapshot v1 ke tim.',
-                'Auto-ignores node_modules/.git/dist and uploads initial v1 snapshot for your team.',
+                'Mengabaikan node_modules/.git/dist otomatis & mengunggah versi v1 ke tim.',
+                'Auto-ignores node_modules/.git/dist and uploads initial v1 version for your team.',
               )}
             </div>
           </div>

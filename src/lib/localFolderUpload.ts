@@ -265,6 +265,6 @@ export async function pushZeroGitSnapshotWithChunking(params: {
     return latestSnapshot;
   }
 
-  throw new Error('Gagal mengunggah snapshot Zero-Git.');
+  throw new Error('Gagal mengunggah file proyek.');
 }
 
