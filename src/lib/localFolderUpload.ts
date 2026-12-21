@@ -31,6 +31,38 @@ export function extractFolderBasename(folderPath: string): string {
   return parts[parts.length - 1] || '';
 }
 
+/**
+ * Produces a cross-platform safe subfolder name derived from a project title
+ * so first-time Pull never pollutes parent folders such as Downloads or Desktop.
+ */
+export function sanitizeProjectFolderName(name: string): string {
+  const withoutControl = Array.from(name)
+    .map((ch) => (ch.charCodeAt(0) < 32 ? '-' : ch))
+    .join('');
+  const cleaned = withoutControl
+    .replace(/[<>:"/\\|?*]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\s-]+|[.\s]+$/g, '');
+  if (!cleaned || cleaned === '.' || cleaned === '..') {
+    return 'codepulse-project';
+  }
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(cleaned)) {
+    return `${cleaned}-project`;
+  }
+  return cleaned.slice(0, 64);
+}
+
+/**
+ * Joins a parent directory path and a child folder name using the parent's separator.
+ */
+export function joinLocalFolderPath(parentPath: string, childName: string): string {
+  const useBackslash = parentPath.includes('\\') || /^[A-Za-z]:/.test(parentPath);
+  const sep = useBackslash ? '\\' : '/';
+  const trimmed = parentPath.replace(/[/\\]+$/, '');
+  return `${trimmed}${sep}${childName}`;
+}
+
 export function formatBytesShort(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

@@ -20,6 +20,7 @@ import {
 import type { Task, Workspace } from '../../../shared/types.ts';
 import { useZeroGitSync } from '../../hooks/useZeroGitSync.ts';
 import { useLanguage } from '../../lib/i18nContext.ts';
+import { sanitizeProjectFolderName } from '../../lib/localFolderUpload.ts';
 
 export type ZeroGitSubTab = 'transfer' | 'history' | 'diff';
 
@@ -48,8 +49,13 @@ export function ZeroGitSyncPanel({
 
   const sync = useZeroGitSync({
     workspaceId: workspace.id,
+    workspaceName: workspace.name,
     onToast,
   });
+  const safeProjectFolder = useMemo(
+    () => sanitizeProjectFolderName(workspace.name),
+    [workspace.name],
+  );
 
   const totalLocalChanges =
     sync.diffSummary.added.length +
@@ -246,6 +252,33 @@ export function ZeroGitSyncPanel({
             </div>
           </div>
 
+          {!sync.localFolder && sync.activeRemoteSnapshot && (
+            <div className="p-4 rounded-xl bg-emerald-500/8 border border-emerald-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
+                  <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>
+                    {L(
+                      'Belum punya folder proyek ini di komputer Anda?',
+                      "Don't have this project folder on your machine yet?",
+                    )}
+                  </span>
+                </p>
+                <p className="text-[11px] text-zinc-300 leading-relaxed">
+                  {sync.isDesktop
+                    ? L(
+                        `Versi tim v${sync.activeRemoteSnapshot.version} (${sync.activeRemoteSnapshot.manifest.length} berkas) sudah tersedia. Klik Pull di bawah lalu pilih tempat menyimpannya — folder "${safeProjectFolder}" akan dibuat otomatis dan seluruh file tim langsung diunduh.`,
+                        `Team version v${sync.activeRemoteSnapshot.version} (${sync.activeRemoteSnapshot.manifest.length} files) is ready. Click Pull below and pick where to save it — folder "${safeProjectFolder}" will be created automatically and all team files downloaded.`,
+                      )
+                    : L(
+                        `Versi tim v${sync.activeRemoteSnapshot.version} (${sync.activeRemoteSnapshot.manifest.length} berkas) sudah tersedia di cloud. Buka lewat CodePulse Desktop (.exe) untuk mengunduh proyek ke folder lokal.`,
+                        `Team version v${sync.activeRemoteSnapshot.version} (${sync.activeRemoteSnapshot.manifest.length} files) is ready in the cloud. Use CodePulse Desktop (.exe) to Pull onto your machine.`,
+                      )}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* 3-Column Diff Summary Cards (clean flex-gap so labels never collide with icons) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div className="p-4 rounded-xl bg-zinc-950/85 border border-emerald-500/20">
@@ -382,8 +415,8 @@ export function ZeroGitSyncPanel({
             </h1>
             <p className="text-xs text-zinc-400">
               {L(
-                'Pilih versi kode tim untuk di-Pull ke komputer Anda atau lihat daftar file yang berubah.',
-                'Pick any team version to Pull locally or compare its changed files.',
+                'Pilih versi kode tim untuk di-Pull ke komputer Anda (jika belum menautkan folder, lokasi simpan akan diminta otomatis) atau lihat daftar file yang berubah.',
+                'Pick any team version to Pull locally (destination folder will be requested automatically if none is linked yet) or compare its changed files.',
               )}
             </p>
           </div>

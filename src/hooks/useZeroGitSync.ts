@@ -9,9 +9,12 @@ import type {
 import { api } from '../lib/api.ts';
 import { useLanguage } from '../lib/i18nContext.ts';
 import {
+  extractFolderBasename,
   FOLDER_STORAGE_PREFIX,
+  joinLocalFolderPath,
   pushZeroGitSnapshotWithChunking,
   readSelectedLocalPayloads,
+  sanitizeProjectFolderName,
   scanBrowserFileList,
 } from '../lib/localFolderUpload.ts';
 import { realtimeClient } from '../lib/realtime.ts';
@@ -75,10 +78,11 @@ function formatSimpleUnifiedDiff(oldText: string, newText: string, filePath: str
 
 interface UseZeroGitSyncParams {
   workspaceId: string;
+  workspaceName?: string;
   onToast: (type: 'success' | 'error' | 'info', message: string) => void;
 }
 
-export function useZeroGitSync({ workspaceId, onToast }: UseZeroGitSyncParams) {
+export function useZeroGitSync({ workspaceId, workspaceName, onToast }: UseZeroGitSyncParams) {
   const { L } = useLanguage();
   const isDesktop = isTauriRuntime();
 
@@ -236,7 +240,7 @@ export function useZeroGitSync({ workspaceId, onToast }: UseZeroGitSyncParams) {
   }, [isDesktop, localFolder, workspaceId]);
 
   const scanFolderAtPath = useCallback(
-    async (folderPath: string, silent = false) => {
+    async (folderPath: string, silent = false, remoteManifestOverride?: FileManifestEntry[]) => {
       if (!folderPath || !isDesktop) return;
       setScanning(true);
       const t0 = performance.now();
@@ -245,7 +249,10 @@ export function useZeroGitSync({ workspaceId, onToast }: UseZeroGitSyncParams) {
         const elapsed = Math.max(1, Math.round(performance.now() - t0));
         setLocalManifest(manifest);
         setScanMs(elapsed);
-        await computeAndSetDiff(manifest, activeRemoteSnapshot?.manifest || []);
+        await computeAndSetDiff(
+          manifest,
+          remoteManifestOverride ?? activeRemoteSnapshot?.manifest ?? [],
+        );
         if (!silent) {
           onToast(
             'info',
@@ -455,56 +462,119 @@ export function useZeroGitSync({ workspaceId, onToast }: UseZeroGitSyncParams) {
     async (snapshotId?: string) => {
       const targetId = snapshotId || activeRemoteSnapshot?.id;
       if (!targetId) {
-        onToast('info', L('Belum ada snapshot tim untuk di-pull.', 'No team snapshot to pull yet.'));
+        onToast(
+          'info',
+          L('Belum ada versi tim untuk di-pull.', 'No team version available to pull yet.'),
+        );
         return;
       }
       if (!isDesktop) {
         onToast(
           'info',
           L(
-            'Menulis file 1-klik ke disk lokal memerlukan CodePulse Desktop (.exe). Jalankan aplikasi versi Windows untuk Pull Sync otomatis.',
-            '1-Click disk Pull Sync requires CodePulse Desktop (.exe). Run the Windows app for automatic folder synchronization.',
+            'Menulis file ke disk lokal memerlukan CodePulse Desktop (.exe). Jalankan aplikasi Windows untuk melakukan Pull otomatis.',
+            'Writing files directly to disk requires CodePulse Desktop (.exe). Run the Windows app to Pull automatically.',
           ),
         );
         return;
       }
-      if (!localFolder) {
-        onToast(
-          'error',
-          L(
-            'Tautkan folder proyek lokal Anda terlebih dahulu sebelum Pull Sync.',
-            'Link your local project folder first before Pull Sync.',
-          ),
-        );
-        return;
+
+      const isFirstTimeClone = !localFolder;
+      const cleanProjectName = sanitizeProjectFolderName(workspaceName || 'codepulse-project');
+      let applyRootPath = localFolder;
+      let targetLinkedFolder = localFolder;
+      let subfolderPrefix = '';
+
+      if (isFirstTimeClone) {
+        try {
+          const pickedParent = await pickLocalProjectFolder(
+            L(
+              `Pilih folder tempat menyimpan proyek "${cleanProjectName}"`,
+              `Choose destination folder to save "${cleanProjectName}"`,
+            ),
+          );
+          if (!pickedParent) {
+            return;
+          }
+          const pickedMatchesProjectName =
+            extractFolderBasename(pickedParent).toLowerCase() === cleanProjectName.toLowerCase();
+          applyRootPath = pickedParent;
+          targetLinkedFolder = pickedMatchesProjectName
+            ? pickedParent
+            : joinLocalFolderPath(pickedParent, cleanProjectName);
+          subfolderPrefix = pickedMatchesProjectName ? '' : `${cleanProjectName}/`;
+        } catch (err) {
+          onToast(
+            'error',
+            err instanceof Error
+              ? err.message
+              : L(
+                  'Gagal membuka pemilih folder tujuan.',
+                  'Failed to open destination folder picker.',
+                ),
+          );
+          return;
+        }
       }
 
       setPulling(true);
       try {
         const detail = await api.getZeroGitSnapshotDetail(workspaceId, targetId);
-        const remoteSet = new Set(detail.snapshot.manifest.map((m) => m.relative_path));
-        const pathsToDelete = localManifest
-          .map((l) => l.relative_path)
-          .filter((p) => !remoteSet.has(p));
+        if (isFirstTimeClone && detail.files.length === 0) {
+          onToast(
+            'info',
+            L(
+              'Versi tim ini belum berisi file untuk diunduh.',
+              'This team version does not contain any files yet.',
+            ),
+          );
+          return;
+        }
 
-        const res = await applyRemoteSnapshot(localFolder, detail.files, pathsToDelete);
+        const filesToApply = subfolderPrefix
+          ? detail.files.map((file) => ({
+              ...file,
+              relative_path: `${subfolderPrefix}${file.relative_path.replace(/^[/\\]+/, '')}`,
+            }))
+          : detail.files;
+
+        const remoteSet = new Set(detail.snapshot.manifest.map((m) => m.relative_path));
+        const pathsToDelete = isFirstTimeClone
+          ? []
+          : localManifest.map((l) => l.relative_path).filter((p) => !remoteSet.has(p));
+
+        const res = await applyRemoteSnapshot(applyRootPath, filesToApply, pathsToDelete);
+        if (isFirstTimeClone && typeof window !== 'undefined') {
+          window.localStorage.setItem(`${FOLDER_STORAGE_PREFIX}${workspaceId}`, targetLinkedFolder);
+          setLocalFolder(targetLinkedFolder);
+        }
+
+        setSelectedSnapshotId(detail.snapshot.id);
         setRemoteFiles(detail.files);
-        await scanFolderAtPath(localFolder, true);
+        await scanFolderAtPath(targetLinkedFolder, true, detail.snapshot.manifest);
         setInspectedFile(null);
 
         onToast(
           'success',
-          L(
-            `Pull v${detail.snapshot.version} selesai: ${res.written} file ditulis, ${res.deleted} file dihapus.`,
-            `Pull v${detail.snapshot.version} complete: ${res.written} written, ${res.deleted} deleted.`,
-          ),
+          isFirstTimeClone
+            ? L(
+                `Pull v${detail.snapshot.version} selesai (${res.written} file disimpan di ${targetLinkedFolder}).`,
+                `Pull v${detail.snapshot.version} complete (${res.written} files saved to ${targetLinkedFolder}).`,
+              )
+            : L(
+                `Pull v${detail.snapshot.version} selesai: ${res.written} file ditulis, ${res.deleted} file dihapus.`,
+                `Pull v${detail.snapshot.version} complete: ${res.written} written, ${res.deleted} deleted.`,
+              ),
         );
       } catch (err) {
         onToast(
           'error',
           err instanceof Error
             ? err.message
-            : L('Gagal menyinkronkan snapshot ke folder lokal.', 'Failed to pull snapshot locally.'),
+            : L(
+                'Gagal menyinkronkan versi tim ke folder lokal.',
+                'Failed to pull team version locally.',
+              ),
         );
       } finally {
         setPulling(false);
@@ -519,6 +589,7 @@ export function useZeroGitSync({ workspaceId, onToast }: UseZeroGitSyncParams) {
       onToast,
       scanFolderAtPath,
       workspaceId,
+      workspaceName,
     ],
   );
 
