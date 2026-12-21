@@ -28,7 +28,7 @@ export interface AutoOtaState {
   pendingUpdate: OtaCheckResult | null;
   nativeRequired: OtaCheckResult | null;
   errorMessage: string | null;
-  checkNow: (manual?: boolean) => Promise<void>;
+  checkNow: (showCheckingToast?: boolean) => Promise<void>;
   closeModal: () => void;
 }
 
@@ -43,15 +43,20 @@ export function useAutoOtaUpdate(): AutoOtaState {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const inFlightRef = useRef<Promise<OtaCheckResult | null> | null>(null);
-  const showModalOnResultRef = useRef(false);
+  const showToastDuringCheckRef = useRef(false);
   const progressRef = useRef(0);
   const easingTimerRef = useRef<number | null>(null);
+  const autoHideTimerRef = useRef<number | null>(null);
   const reloadTimerRef = useRef<number | null>(null);
 
   const stopTimers = useCallback(() => {
     if (easingTimerRef.current !== null) {
       window.clearInterval(easingTimerRef.current);
       easingTimerRef.current = null;
+    }
+    if (autoHideTimerRef.current !== null) {
+      window.clearTimeout(autoHideTimerRef.current);
+      autoHideTimerRef.current = null;
     }
     if (reloadTimerRef.current !== null) {
       window.clearTimeout(reloadTimerRef.current);
@@ -65,16 +70,27 @@ export function useAutoOtaUpdate(): AutoOtaState {
     setProgress(clamped);
   }, []);
 
+  const scheduleUpToDateAutoHide = useCallback(() => {
+    if (autoHideTimerRef.current !== null) {
+      window.clearTimeout(autoHideTimerRef.current);
+    }
+    autoHideTimerRef.current = window.setTimeout(() => {
+      autoHideTimerRef.current = null;
+      setModalPhase('closed');
+      setProgressValue(0);
+    }, 1800);
+  }, [setProgressValue]);
+
   const startCheckingProgressCurve = useCallback(() => {
     stopTimers();
     const initial = Math.max(10, progressRef.current);
     setProgressValue(initial);
     easingTimerRef.current = window.setInterval(() => {
       const current = progressRef.current;
-      // Ease smoothly up to 80% while waiting for manifest check & Rust SHA-256 download
-      if (current < 80) {
-        const delta = Math.max(1, Math.round((82 - current) * 0.14));
-        setProgressValue(Math.min(80, current + delta));
+      // Ease up toward 75% while checking manifest / downloading changed assets
+      if (current < 75) {
+        const delta = Math.max(1, Math.round((78 - current) * 0.12));
+        setProgressValue(Math.min(75, current + delta));
       }
     }, 110);
   }, [setProgressValue, stopTimers]);
@@ -94,9 +110,9 @@ export function useAutoOtaUpdate(): AutoOtaState {
           : prev,
       );
 
-      const startPct = Math.max(progressRef.current, 24);
+      const startPct = 14;
       setProgressValue(startPct);
-      setModalPhase(startPct >= 88 ? 'applying' : 'downloading');
+      setModalPhase('downloading');
 
       easingTimerRef.current = window.setInterval(() => {
         const current = progressRef.current;
@@ -121,11 +137,11 @@ export function useAutoOtaUpdate(): AutoOtaState {
   );
 
   const checkNow = useCallback(
-    async (manual = false): Promise<void> => {
+    async (showCheckingToast = false): Promise<void> => {
       if (!isDesktop) return;
 
-      if (manual) {
-        showModalOnResultRef.current = true;
+      if (showCheckingToast) {
+        showToastDuringCheckRef.current = true;
         setErrorMessage(null);
         setPendingUpdate(null);
         setNativeRequired(null);
@@ -135,7 +151,7 @@ export function useAutoOtaUpdate(): AutoOtaState {
         setModalPhase('checking');
         startCheckingProgressCurve();
       } else if (!inFlightRef.current) {
-        showModalOnResultRef.current = false;
+        showToastDuringCheckRef.current = false;
       }
 
       if (inFlightRef.current) {
@@ -152,7 +168,7 @@ export function useAutoOtaUpdate(): AutoOtaState {
         inFlightRef.current = null;
         if (!res) {
           stopTimers();
-          if (showModalOnResultRef.current) setModalPhase('closed');
+          if (showToastDuringCheckRef.current) setModalPhase('closed');
           return;
         }
 
@@ -169,37 +185,34 @@ export function useAutoOtaUpdate(): AutoOtaState {
           return;
         }
 
-        if (res.status === 'up_to_date') {
+        if (res.status === 'up_to_date' || res.status === 'busy') {
           stopTimers();
           setProgressValue(100);
-          if (showModalOnResultRef.current) {
+          if (showToastDuringCheckRef.current) {
             setModalPhase('up_to_date');
-          }
-          return;
-        }
-
-        if (res.status === 'busy') {
-          // Rust check was still settling; reflect clean completion if manual popup opened
-          stopTimers();
-          setProgressValue(100);
-          if (showModalOnResultRef.current) {
-            setModalPhase('up_to_date');
+            scheduleUpToDateAutoHide();
+          } else {
+            setModalPhase('closed');
           }
         }
-      } catch (err) {
+      } catch {
         inFlightRef.current = null;
         stopTimers();
-        if (showModalOnResultRef.current) {
-          setErrorMessage(
-            err instanceof Error ? err.message : 'Gagal memeriksa pembaruan OTA.',
-          );
-          setModalPhase('error');
-        }
+        // Keep background startup silent when offline/unreachable
+        setModalPhase('closed');
+        setProgressValue(0);
       } finally {
         setChecking(false);
       }
     },
-    [animateTo100AndReload, isDesktop, setProgressValue, startCheckingProgressCurve, stopTimers],
+    [
+      animateTo100AndReload,
+      isDesktop,
+      scheduleUpToDateAutoHide,
+      setProgressValue,
+      startCheckingProgressCurve,
+      stopTimers,
+    ],
   );
 
   useEffect(() => {
@@ -213,10 +226,12 @@ export function useAutoOtaUpdate(): AutoOtaState {
         // ignore startup query error
       });
 
+    // Show non-blocking bottom-left checking popup cleanly once after launch
     const initialTimer = window.setTimeout(() => {
-      if (!cancelled) void checkNow(false);
-    }, 2200);
+      if (!cancelled) void checkNow(true);
+    }, 1200);
 
+    // Periodic silent checks (only surface the bottom-left card when a real update arrives)
     const periodicTimer = window.setInterval(() => {
       if (!cancelled) void checkNow(false);
     }, OTA_POLL_INTERVAL_MS);
@@ -230,11 +245,7 @@ export function useAutoOtaUpdate(): AutoOtaState {
   }, [checkNow, isDesktop, stopTimers]);
 
   const closeModal = useCallback(() => {
-    if (
-      modalPhase === 'checking' ||
-      modalPhase === 'downloading' ||
-      modalPhase === 'applying'
-    ) {
+    if (modalPhase === 'downloading' || modalPhase === 'applying') {
       return;
     }
     stopTimers();
