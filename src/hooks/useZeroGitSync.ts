@@ -8,6 +8,12 @@ import type {
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import { useLanguage } from '../lib/i18nContext.ts';
+import {
+  FOLDER_STORAGE_PREFIX,
+  pushZeroGitSnapshotWithChunking,
+  readSelectedLocalPayloads,
+  scanBrowserFileList,
+} from '../lib/localFolderUpload.ts';
 import { realtimeClient } from '../lib/realtime.ts';
 import {
   applyRemoteSnapshot,
@@ -19,31 +25,7 @@ import {
   scanProjectFiles,
 } from '../lib/tauriBridge.ts';
 
-const FOLDER_STORAGE_PREFIX = 'cp_zerogit_folder_';
 const EMPTY_DIFF: ZeroGitDiffSummary = { added: [], modified: [], deleted: [] };
-
-const IGNORED_BROWSER_SEGMENTS = new Set([
-  'node_modules',
-  '.git',
-  '.next',
-  'dist',
-  'build',
-  'target',
-  '.vscode',
-  '.idea',
-  '.vercel',
-  '.codepulse-preview',
-  '__pycache__',
-  '.venv',
-]);
-
-async function sha256HexBrowser(buffer: ArrayBuffer): Promise<string> {
-  const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
-  const bytes = new Uint8Array(hashBuffer);
-  return Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
 
 function compareManifestsClientFallback(
   local: FileManifestEntry[],
@@ -313,47 +295,18 @@ export function useZeroGitSync({ workspaceId, onToast }: UseZeroGitSyncParams) {
       setScanning(true);
       const t0 = performance.now();
       try {
-        const nextManifest: FileManifestEntry[] = [];
-        const fileMap = new Map<string, File>();
-        let rootName = 'local-project';
-
-        for (const file of Array.from(fileList)) {
-          const relRaw = file.webkitRelativePath || file.name;
-          const parts = relRaw.split('/').filter(Boolean);
-          if (parts.length > 1) {
-            rootName = parts[0];
-          }
-          const relParts = parts.length > 1 ? parts.slice(1) : parts;
-          if (relParts.some((seg) => IGNORED_BROWSER_SEGMENTS.has(seg))) continue;
-          if (file.size > 10 * 1024 * 1024) continue;
-
-          const relPath = relParts.join('/');
-          const buf = await file.arrayBuffer();
-          const hash = await sha256HexBrowser(buf);
-          const bytes = new Uint8Array(buf);
-          const isText = !bytes.includes(0);
-
-          nextManifest.push({
-            relative_path: relPath,
-            hash,
-            size: file.size,
-            is_text: isText,
-          });
-          fileMap.set(relPath, file);
-        }
-
-        nextManifest.sort((a, b) => a.relative_path.localeCompare(b.relative_path));
+        const { folderLabel, manifest, fileMap } = await scanBrowserFileList(fileList);
         const elapsed = Math.max(1, Math.round(performance.now() - t0));
         setBrowserFileMap(fileMap);
-        setLocalFolder(`[Browser] ${rootName}`);
-        setLocalManifest(nextManifest);
+        setLocalFolder(folderLabel);
+        setLocalManifest(manifest);
         setScanMs(elapsed);
-        await computeAndSetDiff(nextManifest, activeRemoteSnapshot?.manifest || []);
+        await computeAndSetDiff(manifest, activeRemoteSnapshot?.manifest || []);
         onToast(
           'info',
           L(
-            `Pemindaian folder browser selesai: ${nextManifest.length} berkas (${elapsed} ms).`,
-            `Browser folder scan finished: ${nextManifest.length} files (${elapsed} ms).`,
+            `Pemindaian folder browser selesai: ${manifest.length} berkas (${elapsed} ms).`,
+            `Browser folder scan finished: ${manifest.length} files (${elapsed} ms).`,
           ),
         );
       } catch (err) {
@@ -447,49 +400,24 @@ export function useZeroGitSync({ workspaceId, onToast }: UseZeroGitSyncParams) {
       );
       setPushing(true);
       try {
-        let payloads: SyncFilePayload[] = [];
-        if (pathsToUpload.length > 0) {
-          if (isDesktop) {
-            payloads = await readLocalFilesContent(localFolder, pathsToUpload);
-          } else {
-            for (const p of pathsToUpload) {
-              const file = browserFileMap.get(p);
-              if (!file) continue;
-              const buf = await file.arrayBuffer();
-              const hash = await sha256HexBrowser(buf);
-              const bytes = new Uint8Array(buf);
-              const isText = !bytes.includes(0);
-              const content = isText
-                ? new TextDecoder().decode(bytes)
-                : btoa(String.fromCharCode(...bytes));
-              payloads.push({
-                relative_path: p,
-                hash,
-                size: file.size,
-                encoding: isText ? 'utf8' : 'base64',
-                content,
-              });
-            }
-          }
-        }
+        const payloads = await readSelectedLocalPayloads({
+          folderPath: localFolder,
+          relativePaths: pathsToUpload,
+          browserFileMap,
+        });
 
-        const { snapshot } = await api.pushZeroGitSnapshot(workspaceId, {
+        const snapshot = await pushZeroGitSnapshotWithChunking({
+          workspaceId,
           message: message.trim() || L('Sinkronisasi snapshot lokal', 'Local snapshot sync'),
           taskCode: taskCode || null,
           manifest: localManifest,
-          files: payloads,
+          payloads,
         });
 
         setSnapshots((prev) => [snapshot, ...prev]);
         setSelectedSnapshotId(snapshot.id);
         const detail = await api.getZeroGitSnapshotDetail(workspaceId, snapshot.id);
         setRemoteFiles(detail.files);
-
-        realtimeClient.broadcastWorkspaceEvent(workspaceId, {
-          type: 'sync:pushed',
-          workspaceId,
-          snapshot,
-        });
 
         onToast(
           'success',
@@ -516,7 +444,6 @@ export function useZeroGitSync({ workspaceId, onToast }: UseZeroGitSyncParams) {
       activeDiffSummary.added,
       activeDiffSummary.modified,
       browserFileMap,
-      isDesktop,
       localFolder,
       localManifest,
       onToast,

@@ -9,6 +9,7 @@ import {
   Circle,
   Copy,
   ExternalLink,
+  FolderSync,
   GitBranch,
   GitMerge,
   Layers,
@@ -23,6 +24,7 @@ import {
   Trash2,
   TrendingUp,
   Unlock,
+  UploadCloud,
   X,
   Zap,
 } from 'lucide-react';
@@ -39,6 +41,7 @@ import type {
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import { useLanguage } from '../lib/i18nContext.ts';
+import { FOLDER_STORAGE_PREFIX } from '../lib/localFolderUpload.ts';
 import type { PaletteTab } from './CommandPalette.tsx';
 import { GitHubIcon } from './GitHubIcon.tsx';
 import { IntegrationsVaultView } from './IntegrationsVaultView.tsx';
@@ -174,6 +177,7 @@ export function ConsoleViewRouter({
           importingRepoId={importingRepoId}
           onRefreshRepos={onRefreshRepos}
           onImportRepo={onImportRepo}
+          onOpenNewWorkspaceModal={onOpenNewWorkspaceModal}
         />
       );
     case 'activity':
@@ -1585,6 +1589,14 @@ function ProjectsDirectorySection({
           <button
             type="button"
             onClick={onOpenNewWorkspaceModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 text-xs font-semibold transition cursor-pointer"
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            <span>{L('Upload Folder Lokal', 'Upload Local Folder')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenNewWorkspaceModal}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -1671,8 +1683,14 @@ function ProjectsDirectorySection({
                         <GitBranch className="w-3 h-3" />
                         {ws.githubOwner}/{ws.githubRepo}
                       </span>
+                    ) : typeof window !== 'undefined' &&
+                      window.localStorage.getItem(`${FOLDER_STORAGE_PREFIX}${ws.id}`) ? (
+                      <span className="inline-flex items-center gap-1 text-emerald-300">
+                        <FolderSync className="w-3 h-3" />
+                        {L('Folder Lokal (Zero-Git)', 'Local Folder (Zero-Git)')}
+                      </span>
                     ) : (
-                      <span>{L('Belum ada repo terhubung', 'No repo connected')}</span>
+                      <span>{L('Mode Zero-Git / Tanpa Repo', 'Zero-Git / Local Mode')}</span>
                     )}
                     <span>&bull;</span>
                     <span>
@@ -1948,6 +1966,7 @@ function RepositoriesSection({
   importingRepoId,
   onRefreshRepos,
   onImportRepo,
+  onOpenNewWorkspaceModal,
 }: {
   currentUser: PublicUser;
   capabilities: SystemCapabilities | null;
@@ -1957,6 +1976,7 @@ function RepositoriesSection({
   importingRepoId: number | null;
   onRefreshRepos: () => Promise<void>;
   onImportRepo: (repo: GitHubRepoItem) => Promise<void>;
+  onOpenNewWorkspaceModal: () => void;
 }) {
   const { L } = useLanguage();
   const [search, setSearch] = useState('');
@@ -2020,6 +2040,15 @@ function RepositoriesSection({
 
           <button
             type="button"
+            onClick={onOpenNewWorkspaceModal}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-medium text-emerald-200 cursor-pointer"
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            <span>{L('Upload Folder Lokal', 'Upload Local Folder')}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => void onRefreshRepos()}
             disabled={reposLoading}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs text-zinc-200 cursor-pointer disabled:opacity-50"
@@ -2042,21 +2071,40 @@ function RepositoriesSection({
               'Connect your GitHub account via OAuth to browse live repositories and configure automated Gatekeeper workflows.',
             )}
           </p>
-          {capabilities?.githubOAuthConfigured && (
-            <a
-              href="/api/auth/github?intent=connect"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-zinc-950 text-xs font-semibold"
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenNewWorkspaceModal}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer"
             >
-              <GitHubIcon className="w-3.5 h-3.5" />
-              <span>{L('Hubungkan Akun GitHub', 'Connect GitHub Account')}</span>
-            </a>
-          )}
+              <UploadCloud className="w-3.5 h-3.5" />
+              <span>{L('Upload Folder Proyek Lokal (Tanpa GitHub)', 'Upload Local Folder (No GitHub)')}</span>
+            </button>
+            {capabilities?.githubOAuthConfigured && (
+              <a
+                href="/api/auth/github?intent=connect"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-zinc-950 text-xs font-semibold"
+              >
+                <GitHubIcon className="w-3.5 h-3.5" />
+                <span>{L('Hubungkan Akun GitHub', 'Connect GitHub Account')}</span>
+              </a>
+            )}
+          </div>
         </div>
       ) : reposLoading ? (
         <RepoGridSkeleton count={6} />
       ) : reposError ? (
         <div className="cp-panel rounded-2xl p-6 text-xs text-rose-300 flex items-center justify-between">
           <span>{reposError}</span>
+          <button
+            type="button"
+            onClick={onOpenNewWorkspaceModal}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-medium text-emerald-200 cursor-pointer"
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            <span>{L('Upload Folder Lokal', 'Upload Local Folder')}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => void onRefreshRepos()}

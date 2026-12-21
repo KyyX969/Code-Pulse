@@ -23,9 +23,18 @@ import type {
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import { useLanguage } from '../lib/i18nContext.ts';
+import {
+  FOLDER_STORAGE_PREFIX,
+  pushZeroGitSnapshotWithChunking,
+  readSelectedLocalPayloads,
+} from '../lib/localFolderUpload.ts';
 import { CodePulseLogo } from './CodePulseLogo.tsx';
 import { GitHubIcon } from './GitHubIcon.tsx';
 import { LanguageToggle } from './LanguageToggle.tsx';
+import {
+  LocalFolderPickerBox,
+  type SelectedLocalFolder,
+} from './LocalFolderPickerBox.tsx';
 import { RepoListSkeleton } from './LoadingUI.tsx';
 import { VercelIcon } from './VercelIcon.tsx';
 
@@ -37,7 +46,7 @@ interface OnboardingViewProps {
   pendingInviteCode: string;
   onUserUpdated: (user: PublicUser) => void;
   onImportRepo: (repo: GitHubRepoItem) => Promise<void>;
-  onWorkspaceCreated: (ws: Workspace) => void;
+  onWorkspaceCreated: (ws: Workspace, uploadedFilesCount?: number) => void;
   onInviteAccepted: (ws: Workspace) => void;
   onFinishToConsole: () => void;
   onToast: (type: 'success' | 'error' | 'info', message: string) => void;
@@ -75,6 +84,7 @@ export function OnboardingView({
   const [importingId, setImportingId] = useState<number | null>(null);
   const [projectName, setProjectName] = useState('');
   const [projectDesc, setProjectDesc] = useState('');
+  const [localFolder, setLocalFolder] = useState<SelectedLocalFolder | null>(null);
   const [creatingBlank, setCreatingBlank] = useState(false);
   const [inviteCode, setInviteCode] = useState(pendingInviteCode);
   const [joiningInvite, setJoiningInvite] = useState(false);
@@ -131,6 +141,7 @@ export function OnboardingView({
     e.preventDefault();
     if (!projectName.trim()) return;
     setCreatingBlank(true);
+    let createdWorkspace: Workspace | null = null;
     try {
       const { workspace } = await api.createWorkspace({
         name: projectName.trim(),
@@ -141,11 +152,43 @@ export function OnboardingView({
             'Initialized during CodePulse account onboarding.',
           ),
       });
+      createdWorkspace = workspace;
+
+      let uploadedFilesCount = 0;
+      if (localFolder) {
+        if (!localFolder.folderPath.startsWith('[Browser]')) {
+          window.localStorage.setItem(
+            `${FOLDER_STORAGE_PREFIX}${workspace.id}`,
+            localFolder.folderPath,
+          );
+        }
+        const payloads = await readSelectedLocalPayloads({
+          folderPath: localFolder.folderPath,
+          relativePaths: localFolder.manifest.map((m) => m.relative_path),
+          browserFileMap: localFolder.browserFileMap,
+        });
+        await pushZeroGitSnapshotWithChunking({
+          workspaceId: workspace.id,
+          message: L(
+            `Upload awal folder proyek (${localFolder.displayName})`,
+            `Initial project folder upload (${localFolder.displayName})`,
+          ),
+          manifest: localFolder.manifest,
+          payloads,
+        });
+        uploadedFilesCount = localFolder.manifest.length;
+      }
+
       onToast(
         'success',
-        L(`Proyek "${workspace.name}" berhasil dibuat!`, `Project "${workspace.name}" created!`),
+        uploadedFilesCount > 0
+          ? L(
+              `Proyek "${workspace.name}" dibuat & ${uploadedFilesCount} berkas lokal berhasil diunggah!`,
+              `Project "${workspace.name}" created & ${uploadedFilesCount} local files uploaded!`,
+            )
+          : L(`Proyek "${workspace.name}" berhasil dibuat!`, `Project "${workspace.name}" created!`),
       );
-      onWorkspaceCreated(workspace);
+      onWorkspaceCreated(workspace, uploadedFilesCount);
     } catch (err) {
       onToast(
         'error',
@@ -153,6 +196,9 @@ export function OnboardingView({
           ? err.message
           : L('Gagal membuat proyek', 'Failed to create project'),
       );
+      if (createdWorkspace) {
+        onWorkspaceCreated(createdWorkspace, 0);
+      }
     } finally {
       setCreatingBlank(false);
     }
@@ -497,7 +543,7 @@ export function OnboardingView({
                       }`}
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>{L('Proyek Kosong', 'Blank Project')}</span>
+                      <span>{L('Folder Lokal / Kosong', 'Local / Blank Project')}</span>
                     </button>
                     <button
                       type="button"
@@ -645,6 +691,19 @@ export function OnboardingView({
                           className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/10 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500"
                         />
                       </div>
+
+                      <LocalFolderPickerBox
+                        value={localFolder}
+                        onChange={(next) => {
+                          setLocalFolder(next);
+                          if (next && !projectName.trim()) {
+                            setProjectName(next.displayName);
+                          }
+                        }}
+                        onError={(msg) => onToast('error', msg)}
+                        disabled={creatingBlank}
+                      />
+
                       <button
                         type="submit"
                         disabled={creatingBlank || !projectName.trim()}
@@ -654,7 +713,9 @@ export function OnboardingView({
                         <span>
                           {creatingBlank
                             ? L('Membuat Workspace...', 'Creating Workspace...')
-                            : L('Buat & Buka Proyek', 'Create & Open Project')}
+                            : localFolder
+                              ? L('Buat & Upload Folder Proyek', 'Create & Upload Local Folder')
+                              : L('Buat & Buka Proyek', 'Create & Open Project')}
                         </span>
                       </button>
                     </form>

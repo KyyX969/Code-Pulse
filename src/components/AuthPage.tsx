@@ -283,8 +283,8 @@ export function AuthPage({
                       'Jump straight back into your workspaces, Gatekeeper reviews, and deployments.',
                     )
                   : L(
-                      'Buat identitas developer, lalu luncurkan workspace pertama Anda dalam 2 langkah cepat.',
-                      'Create a developer identity, then launch your first workspace in 2 quick steps.',
+                      'Buat identitas developer Anda untuk mulai berkolaborasi di CodePulse.',
+                      'Create your developer account to start collaborating in CodePulse.',
                     )}
               </p>
             </motion.div>
@@ -316,17 +316,6 @@ export function AuthPage({
                 {L('Daftar', 'Sign Up')}
               </button>
             </div>
-
-            {/* Sign-Up Only: 3-step onboarding preview strip */}
-            {mode === 'register' && (
-              <div className="px-3 py-2 rounded-xl bg-indigo-500/[0.07] border border-indigo-500/20 flex items-center justify-between gap-2 text-[10px] font-mono text-indigo-200/90">
-                <span className="text-white font-semibold">{L('1. Akun', '1. Account')}</span>
-                <span className="text-zinc-600">→</span>
-                <span>{L('2. Hubungkan Stack', '2. Connect Stack')}</span>
-                <span className="text-zinc-600">→</span>
-                <span>{L('3. Workspace Pertama', '3. First Workspace')}</span>
-              </div>
-            )}
 
             <AnimatePresence>
               {notice && (

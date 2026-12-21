@@ -53,6 +53,10 @@ import { DeploymentsPanel } from './components/DeploymentsPanel.tsx';
 import { GatekeeperCenter } from './components/GatekeeperCenter.tsx';
 import { KanbanBoard } from './components/KanbanBoard.tsx';
 import { LanguageToggle } from './components/LanguageToggle.tsx';
+import {
+  LocalFolderPickerBox,
+  type SelectedLocalFolder,
+} from './components/LocalFolderPickerBox.tsx';
 import { LiveMonitorPanel } from './components/LiveMonitorPanel.tsx';
 import { CodePulseSplashLoader, WorkspaceViewSkeleton } from './components/LoadingUI.tsx';
 import { OnboardingView } from './components/OnboardingView.tsx';
@@ -68,6 +72,11 @@ import { useAutoOtaUpdate } from './hooks/useAutoOtaUpdate.ts';
 import { useTauriEvents } from './hooks/useTauriEvents.ts';
 import { api } from './lib/api.ts';
 import { readStoredLocale, useLanguage } from './lib/i18nContext.ts';
+import {
+  FOLDER_STORAGE_PREFIX,
+  pushZeroGitSnapshotWithChunking,
+  readSelectedLocalPayloads,
+} from './lib/localFolderUpload.ts';
 import { EASE_OUT_EXPO } from './lib/motion.ts';
 import { realtimeClient } from './lib/realtime.ts';
 import {
@@ -800,14 +809,14 @@ export function App() {
             const ok = await handleImportRepo(repo);
             if (ok) setShowOnboarding(false);
           }}
-          onWorkspaceCreated={(ws) => {
+          onWorkspaceCreated={(ws, uploadedFilesCount = 0) => {
             setWorkspaces((prev) => [...prev, ws]);
             setActiveWorkspaceId(ws.id);
             setTasks([]);
             setWebhookEvents([]);
             setDeployments([]);
             setLiveSessions([]);
-            setActiveTab('board');
+            setActiveTab(uploadedFilesCount > 0 ? 'sync' : 'board');
             setNavScope('project');
             setShowOnboarding(false);
           }}
@@ -1592,16 +1601,21 @@ export function App() {
       {showNewWorkspace && (
         <CreateWorkspaceModal
           onClose={() => setShowNewWorkspace(false)}
-          onCreated={async (ws) => {
+          onCreated={async (ws, uploadedFilesCount = 0) => {
             setWorkspaces((prev) => [...prev, ws]);
             setActiveWorkspaceId(ws.id);
             await loadWorkspaceData(ws.id);
             setShowNewWorkspace(false);
-            setActiveTab('board');
+            setActiveTab(uploadedFilesCount > 0 ? 'sync' : 'board');
             setNavScope('project');
             pushToast(
               'success',
-              L(`Proyek "${ws.name}" berhasil dibuat!`, `Project "${ws.name}" created!`),
+              uploadedFilesCount > 0
+                ? L(
+                    `Proyek "${ws.name}" dibuat & ${uploadedFilesCount} berkas lokal berhasil diunggah ke Zero-Git!`,
+                    `Project "${ws.name}" created & ${uploadedFilesCount} local files uploaded to Zero-Git!`,
+                  )
+                : L(`Proyek "${ws.name}" berhasil dibuat!`, `Project "${ws.name}" created!`),
             );
           }}
           onError={(msg) => pushToast('error', msg)}
@@ -1670,46 +1684,90 @@ function CreateWorkspaceModal({
   onError,
 }: {
   onClose: () => void;
-  onCreated: (ws: Workspace) => Promise<void>;
+  onCreated: (ws: Workspace, uploadedFilesCount?: number) => Promise<void>;
   onError: (msg: string) => void;
 }) {
   const { L } = useLanguage();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [localFolder, setLocalFolder] = useState<SelectedLocalFolder | null>(null);
+  const [uploadStage, setUploadStage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
     setSaving(true);
+    setUploadStage(null);
+    let createdWorkspace: Workspace | null = null;
     try {
       const { workspace } = await api.createWorkspace({
         name: name.trim(),
         description: description.trim(),
       });
-      await onCreated(workspace);
+      createdWorkspace = workspace;
+
+      let uploadedFilesCount = 0;
+      if (localFolder) {
+        if (!localFolder.folderPath.startsWith('[Browser]')) {
+          window.localStorage.setItem(
+            `${FOLDER_STORAGE_PREFIX}${workspace.id}`,
+            localFolder.folderPath,
+          );
+        }
+        setUploadStage(
+          L('Membaca & mengunggah berkas lokal...', 'Reading & uploading local files...'),
+        );
+        const payloads = await readSelectedLocalPayloads({
+          folderPath: localFolder.folderPath,
+          relativePaths: localFolder.manifest.map((m) => m.relative_path),
+          browserFileMap: localFolder.browserFileMap,
+        });
+        await pushZeroGitSnapshotWithChunking({
+          workspaceId: workspace.id,
+          message: L(
+            `Upload awal folder proyek (${localFolder.displayName})`,
+            `Initial project folder upload (${localFolder.displayName})`,
+          ),
+          manifest: localFolder.manifest,
+          payloads,
+          onProgress: (done, total) => {
+            setUploadStage(
+              L(`Mengunggah berkas ${done}/${total}...`, `Uploading files ${done}/${total}...`),
+            );
+          },
+        });
+        uploadedFilesCount = localFolder.manifest.length;
+      }
+
+      await onCreated(workspace, uploadedFilesCount);
     } catch (err) {
       onError(
         err instanceof Error
           ? err.message
           : L('Gagal membuat workspace', 'Failed to create workspace'),
       );
+      if (createdWorkspace) {
+        await onCreated(createdWorkspace, 0);
+      }
     } finally {
       setSaving(false);
+      setUploadStage(null);
     }
   }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-2xl bg-[#10121b] border border-white/12 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-lg rounded-2xl bg-[#10121b] border border-white/12 shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
           <h3 className="text-base font-semibold text-white">
-            {L('Buat Workspace Baru', 'Create New Workspace')}
+            {L('Buat Workspace / Upload Proyek Lokal', 'Create Workspace / Upload Local Project')}
           </h3>
           <button
             type="button"
+            disabled={saving}
             onClick={onClose}
-            className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"
+            className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer disabled:opacity-40"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1744,11 +1802,25 @@ function CreateWorkspaceModal({
               className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/10 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500"
             />
           </div>
-          <div className="flex justify-end gap-2">
+
+          <LocalFolderPickerBox
+            value={localFolder}
+            onChange={(next) => {
+              setLocalFolder(next);
+              if (next && !name.trim()) {
+                setName(next.displayName);
+              }
+            }}
+            onError={onError}
+            disabled={saving}
+          />
+
+          <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
+              disabled={saving}
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-medium hover:bg-zinc-700 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-medium hover:bg-zinc-700 cursor-pointer disabled:opacity-40"
             >
               {L('Batal', 'Cancel')}
             </button>
@@ -1757,7 +1829,11 @@ function CreateWorkspaceModal({
               disabled={saving || !name.trim()}
               className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
             >
-              {saving ? L('Membuat...', 'Creating...') : L('Buat Workspace', 'Create Workspace')}
+              {saving
+                ? uploadStage || L('Membuat...', 'Creating...')
+                : localFolder
+                  ? L('Buat & Upload Folder', 'Create & Upload Folder')
+                  : L('Buat Workspace', 'Create Workspace')}
             </button>
           </div>
         </form>
