@@ -14,7 +14,6 @@ import {
   Home,
   Kanban,
   KeyRound,
-  Laptop,
   Layers,
   Lock,
   LogOut,
@@ -24,7 +23,6 @@ import {
   Minimize2,
   Monitor,
   Plus,
-  RefreshCw,
   Rocket,
   Search,
   ShieldCheck,
@@ -1539,27 +1537,7 @@ export function App() {
       </div>
 
       {/* Neutral Account Footer */}
-      <div className="p-3 border-t border-white/8 space-y-2 shrink-0">
-        {isDesktop && (
-          <button
-            type="button"
-            disabled={ota.checking}
-            onClick={() => void ota.checkNow(true)}
-            className="w-full px-2.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/18 border border-emerald-500/25 flex items-center justify-between gap-2 text-[10px] font-mono text-emerald-300 transition cursor-pointer disabled:opacity-60"
-            title={L('Klik untuk cek & pasang update otomatis OTA', 'Click to check & auto-apply OTA updates')}
-          >
-            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-              <Laptop className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{L('Desktop Aktif', 'Desktop Active')}</span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-emerald-200 shrink-0">
-              <span>
-                {ota.checking ? L('Mengecek...', 'Checking...') : L('Cek Update', 'Update')}
-              </span>
-              <RefreshCw className={`w-3 h-3 shrink-0 ${ota.checking ? 'animate-spin' : ''}`} />
-            </span>
-          </button>
-        )}
+      <div className="p-3 border-t border-white/8 shrink-0">
         <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
