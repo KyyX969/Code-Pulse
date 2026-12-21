@@ -159,7 +159,7 @@ export function ZeroGitSyncPanel({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-[11px] font-semibold">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                {L('ZERO-GIT SHA-256 SYNC ENGINE', 'ZERO-GIT SHA-256 SYNC ENGINE')}
+                {L('SINKRONISASI PROYEK', 'PROJECT SYNC')}
               </span>
               <span
                 className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-md border ${
@@ -170,7 +170,7 @@ export function ZeroGitSyncPanel({
               >
                 <Laptop className="w-3 h-3 shrink-0" />
                 {sync.isDesktop
-                  ? L('Engine Native Rust Aktif', 'Native Rust Engine Active')
+                  ? L('Sinkronisasi Lokal Aktif', 'Local Sync Active')
                   : L('Mode Browser (Baca Saja)', 'Browser Mode (Read-Only)')}
               </span>
               {sync.scanMs !== null && (
@@ -180,12 +180,12 @@ export function ZeroGitSyncPanel({
               )}
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">
-              {L('Push & Pull Sinkronisasi Lokal', 'Local Push & Pull Sync')}
+              {L('Sinkronisasi Push & Pull', 'Push & Pull Sync')}
             </h1>
             <p className="text-xs text-zinc-400">
               {L(
-                'Tautkan folder proyek lokal Anda — Rust memindai sidik jari SHA-256 otomatis (tanpa node_modules/.git/dist) untuk Push atau Pull 1-klik.',
-                'Link your local project folder — Rust scans SHA-256 fingerprints automatically (skipping node_modules/.git/dist) for 1-click Push & Pull.',
+                'Tautkan folder proyek lokal Anda untuk mengirim (Push) perubahan ke tim atau menarik (Pull) versi terbaru ke komputer Anda.',
+                'Link your local project folder to Push changes to teammates or Pull the latest version to your machine.',
               )}
             </p>
           </div>
@@ -217,14 +217,14 @@ export function ZeroGitSyncPanel({
               {sync.activeRemoteSnapshot ? (
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-lg bg-indigo-500/12 border border-indigo-500/25 text-indigo-200">
                   <span>
-                    {L('Target Cloud:', 'Cloud Target:')} v{sync.activeRemoteSnapshot.version}
+                    {L('Versi Tim:', 'Team Version:')} v{sync.activeRemoteSnapshot.version}
                   </span>
                   <span className="text-zinc-500">•</span>
                   <span className="text-zinc-300">@{sync.activeRemoteSnapshot.authorUsername}</span>
                 </span>
               ) : (
                 <span className="text-[11px] font-mono text-zinc-500">
-                  {L('Belum ada snapshot cloud', 'No cloud snapshots yet')}
+                  {L('Belum ada versi tersimpan', 'No saved versions yet')}
                 </span>
               )}
 
@@ -237,8 +237,8 @@ export function ZeroGitSyncPanel({
                   <History className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                   <span>
                     {L(
-                      `Riwayat Snapshot (${sync.snapshots.length})`,
-                      `Snapshot History (${sync.snapshots.length})`,
+                      `Riwayat Versi (${sync.snapshots.length})`,
+                      `Version History (${sync.snapshots.length})`,
                     )}
                   </span>
                 </button>
@@ -250,7 +250,7 @@ export function ZeroGitSyncPanel({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div className="p-4 rounded-xl bg-zinc-950/85 border border-emerald-500/20">
               <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
-                <span className="truncate">{L('Berkas Ditambahkan', 'Files Added')}</span>
+                <span className="truncate">{L('File Ditambahkan', 'Files Added')}</span>
                 <FilePlus2 className="w-4 h-4 text-emerald-400 shrink-0" />
               </div>
               <div className="text-2xl font-bold text-emerald-300 mt-1.5 tabular-nums">
@@ -259,7 +259,7 @@ export function ZeroGitSyncPanel({
             </div>
             <div className="p-4 rounded-xl bg-zinc-950/85 border border-amber-500/20">
               <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
-                <span className="truncate">{L('Berkas Diubah', 'Files Modified')}</span>
+                <span className="truncate">{L('File Diubah', 'Files Modified')}</span>
                 <FileWarning className="w-4 h-4 text-amber-400 shrink-0" />
               </div>
               <div className="text-2xl font-bold text-amber-300 mt-1.5 tabular-nums">
@@ -268,7 +268,7 @@ export function ZeroGitSyncPanel({
             </div>
             <div className="p-4 rounded-xl bg-zinc-950/85 border border-rose-500/20">
               <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
-                <span className="truncate">{L('Cloud / Dihapus', 'Cloud-Only / Deleted')}</span>
+                <span className="truncate">{L('File Tim / Terhapus', 'Team / Deleted')}</span>
                 <FileMinus2 className="w-4 h-4 text-rose-400 shrink-0" />
               </div>
               <div className="text-2xl font-bold text-rose-300 mt-1.5 tabular-nums">
@@ -309,33 +309,20 @@ export function ZeroGitSyncPanel({
                 <button
                   type="submit"
                   disabled={sync.pushing || sync.localManifest.length === 0}
-                  className="h-10 inline-flex items-center gap-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg transition cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
+                  className="h-10 inline-flex items-center gap-2 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg transition cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
                 >
                   <Upload className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {sync.pushing
-                      ? L('Mengunggah Snapshot...', 'Pushing Snapshot...')
-                      : L('Push Snapshot (1-Klik)', '1-Click Push Snapshot')}
-                  </span>
+                  <span>{sync.pushing ? L('Mengirim...', 'Pushing...') : 'Push'}</span>
                 </button>
 
                 <button
                   type="button"
                   disabled={sync.pulling || !sync.activeRemoteSnapshot}
                   onClick={() => void sync.pullSnapshot()}
-                  className="h-10 inline-flex items-center gap-2 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 text-xs font-semibold transition cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
+                  className="h-10 inline-flex items-center gap-2 px-5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 text-xs font-semibold transition cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
                 >
                   <Download className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {sync.pulling
-                      ? L('Menarik ke Lokal...', 'Pulling to Local...')
-                      : sync.activeRemoteSnapshot
-                        ? L(
-                            `Pull v${sync.activeRemoteSnapshot.version} ke Lokal`,
-                            `Pull v${sync.activeRemoteSnapshot.version} to Local`,
-                          )
-                        : L('Pull Sync ke Lokal', 'Pull Sync to Local')}
-                  </span>
+                  <span>{sync.pulling ? L('Menarik...', 'Pulling...') : 'Pull'}</span>
                 </button>
               </div>
 
@@ -358,8 +345,8 @@ export function ZeroGitSyncPanel({
                     <FileCode2 className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {L(
-                        `Inspeksi ${totalLocalChanges} Berkas Berbeda`,
-                        `Inspect ${totalLocalChanges} Changed Files`,
+                        `Lihat ${totalLocalChanges} File Berbeda`,
+                        `View ${totalLocalChanges} Changed Files`,
                       )}
                     </span>
                     <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -384,19 +371,19 @@ export function ZeroGitSyncPanel({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-[11px] font-semibold">
                 <Clock className="w-3 h-3 shrink-0" />
-                <span>{L('RIWAYAT CLOUD TIM', 'TEAM CLOUD HISTORY')}</span>
+                <span>{L('VERSI TERSIMPAN', 'SAVED VERSIONS')}</span>
               </span>
               <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
-                {sync.snapshots.length} {L('snapshot tersimpan', 'saved snapshots')}
+                {sync.snapshots.length} {L('versi tersimpan', 'saved versions')}
               </span>
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">
-              {L('Riwayat Snapshot Cloud Tim', 'Team Cloud Snapshot History')}
+              {L('Riwayat Versi Proyek', 'Project Version History')}
             </h1>
             <p className="text-xs text-zinc-400">
               {L(
-                'Pilih versi snapshot tim untuk dijadikan target Pull lokal atau diperiksa perubahan berkasnya di Diff Engine.',
-                'Pick any team snapshot version as your Pull target or inspect its changed files inside the Diff Engine.',
+                'Pilih versi kode tim untuk di-Pull ke komputer Anda atau lihat daftar file yang berubah.',
+                'Pick any team version to Pull locally or compare its changed files.',
               )}
             </p>
           </div>
@@ -541,7 +528,7 @@ export function ZeroGitSyncPanel({
                         className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 text-xs font-medium transition cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
                       >
                         <Download className="w-3.5 h-3.5 shrink-0" />
-                        <span>{L('Pull ke Lokal', 'Pull Local')}</span>
+                        <span>Pull</span>
                       </button>
 
                       {onChangeSubTab && (
@@ -554,7 +541,7 @@ export function ZeroGitSyncPanel({
                           className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
                         >
                           <FileCode2 className="w-3.5 h-3.5 shrink-0" />
-                          <span>{L('Lihat Diff', 'View Diff')}</span>
+                          <span>{L('Lihat File', 'View Files')}</span>
                         </button>
                       )}
                     </div>
@@ -578,7 +565,7 @@ export function ZeroGitSyncPanel({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[11px] font-semibold">
               <FileCode2 className="w-3 h-3 shrink-0" />
-              <span>{L('INSPEKSI & DIFF SHA-256', 'SHA-256 FILE DIFF')}</span>
+              <span>{L('PERBANDINGAN FILE', 'FILE COMPARISON')}</span>
             </span>
             {sync.activeRemoteSnapshot && (
               <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-500/25 text-indigo-300">
@@ -591,12 +578,12 @@ export function ZeroGitSyncPanel({
             </span>
           </div>
           <h1 className="text-xl font-bold text-white tracking-tight">
-            {L('Daftar Berkas Berbeda & Diff Engine', 'Changed Files & Line Diff Engine')}
+            {L('Perbandingan File Lokal vs Tim', 'Changed Files & Code Preview')}
           </h1>
           <p className="text-xs text-zinc-400">
             {L(
-              'Periksa perubahan baris demi baris antara folder proyek lokal dan snapshot cloud sebelum melakukan Push atau Pull.',
-              'Inspect line-by-line differences between your local project folder and the selected cloud snapshot before pushing or pulling.',
+              'Periksa perbedaan baris demi baris antara folder proyek di komputer Anda dan versi tim sebelum Push atau Pull.',
+              'Inspect line-by-line differences between your local project folder and the team version before Push or Pull.',
             )}
           </p>
         </div>

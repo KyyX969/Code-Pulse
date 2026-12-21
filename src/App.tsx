@@ -122,17 +122,17 @@ const CONSOLE_SECTION_LABELS: Record<ConsoleSection, { id: string; en: string }>
   home: { id: 'Ringkasan', en: 'Overview' },
   projects: { id: 'Proyek', en: 'Projects' },
   invitations: { id: 'Undangan Masuk', en: 'Incoming Invitations' },
-  repos: { id: 'Repository GitHub', en: 'GitHub Repositories' },
+  repos: { id: 'Repositori GitHub', en: 'GitHub Repositories' },
   activity: { id: 'Aktivitas & Log Audit', en: 'Activity & Audit Logs' },
 };
 
 const TAB_LABELS: Record<PaletteTab, { id: string; en: string }> = {
   board: { id: 'Papan Kanban', en: 'Kanban Board' },
-  sync: { id: 'Zero-Git Sync', en: 'Zero-Git Sync' },
-  preview: { id: 'Team Preview', en: 'Team Preview' },
-  gatekeeper: { id: 'Gatekeeper & Webhook', en: 'Gatekeeper & Webhooks' },
-  live: { id: 'Monitor Layar Langsung', en: 'Live Screen Monitor' },
-  manage: { id: 'Kelola Tim & Proyek', en: 'Team & Project' },
+  sync: { id: 'Sinkronisasi Proyek', en: 'Project Sync' },
+  preview: { id: 'Pratinjau Aplikasi', en: 'App Preview' },
+  gatekeeper: { id: 'Review & Merge', en: 'Review & Merge' },
+  live: { id: 'Monitor Langsung', en: 'Live Monitor' },
+  manage: { id: 'Kelola Proyek', en: 'Project Settings' },
 };
 
 const AUTH_ERROR_MESSAGES: Record<string, { id: string; en: string }> = {
@@ -1052,28 +1052,28 @@ export function App() {
     if (navScope !== 'project') return null;
     if (activeTab === 'sync') {
       return syncSubTab === 'history'
-        ? L('Riwayat Snapshot', 'Snapshot History')
+        ? L('Riwayat Versi', 'Version History')
         : syncSubTab === 'diff'
-          ? L('Inspeksi & Diff', 'File Diff')
+          ? L('Perbandingan File', 'File Comparison')
           : L('Push & Pull', 'Push & Pull');
     }
     if (activeTab === 'preview') {
       return previewSubTab === 'builds'
-        ? L('Snapshot Build', 'Build Snapshots')
+        ? L('Daftar Build', 'Build List')
         : previewSubTab === 'viewport'
           ? L('Layar Pratinjau', 'Preview Screen')
-          : L('Build & Publish', 'Build & Publish');
+          : L('Bangun & Bagikan', 'Build & Share');
     }
     if (activeTab === 'gatekeeper') {
       return gatekeeperSubTab === 'audit'
-        ? L('Audit Webhook', 'Webhook Audit')
+        ? L('Riwayat Webhook', 'Webhook Logs')
         : gatekeeperSubTab === 'simulator'
-          ? L('Simulator Webhook', 'Webhook Simulator')
+          ? L('Simulasi Push', 'Push Simulator')
           : L('Antrean Review', 'Review Queue');
     }
     if (activeTab === 'manage') {
       return manageSubTab === 'repo'
-        ? L('Repository & Info', 'Repository & Info')
+        ? L('Repositori & Info', 'Repository & Info')
         : L('Tim & Undangan', 'Team & Invites');
     }
     return null;
@@ -1098,7 +1098,7 @@ export function App() {
               : 'bg-white/5 text-zinc-400'
           }`}
         >
-          {navScope === 'project' && activeWorkspace ? L('PROYEK', 'PROJECT') : 'HUB'}
+          {navScope === 'project' && activeWorkspace ? L('PROYEK', 'PROJECT') : L('BERANDA', 'HOME')}
         </span>
       </button>
 
@@ -1112,7 +1112,7 @@ export function App() {
               className="w-full px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/8 flex items-center gap-2 text-xs font-medium text-zinc-300 hover:text-white transition cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-              <span>{L('Kembali ke Hub', 'Back to Hub')}</span>
+              <span>{L('Kembali ke Beranda', 'Back to Home')}</span>
             </button>
 
             <div className="pt-3 border-t border-white/[0.07] space-y-2 px-1">
@@ -1207,9 +1207,7 @@ export function App() {
               expanded={expandedMenus.sync}
               onToggle={() => handleDropdownHeaderClick('sync')}
               icon={<FolderSync className="w-4 h-4" />}
-              label="Zero-Git Sync"
-              badge={isDesktop ? 'SHA-256' : undefined}
-              badgeTone="emerald"
+              label={L('Sinkronisasi Proyek', 'Project Sync')}
               items={[
                 {
                   label: L('Push & Pull', 'Push & Pull'),
@@ -1217,12 +1215,12 @@ export function App() {
                   onClick: () => openZeroGitTab('transfer'),
                 },
                 {
-                  label: L('Riwayat Snapshot', 'Snapshot History'),
+                  label: L('Riwayat Versi', 'Version History'),
                   active: navScope === 'project' && activeTab === 'sync' && syncSubTab === 'history',
                   onClick: () => openZeroGitTab('history'),
                 },
                 {
-                  label: L('Inspeksi & Diff', 'File Diff'),
+                  label: L('Perbandingan File', 'File Comparison'),
                   active: navScope === 'project' && activeTab === 'sync' && syncSubTab === 'diff',
                   onClick: () => openZeroGitTab('diff'),
                 },
@@ -1234,17 +1232,15 @@ export function App() {
               expanded={expandedMenus.preview}
               onToggle={() => handleDropdownHeaderClick('preview')}
               icon={<Globe className="w-4 h-4" />}
-              label="Team Preview"
-              badge={isDesktop ? 'IN-APP' : undefined}
-              badgeTone="cyan"
+              label={L('Pratinjau Aplikasi', 'App Preview')}
               items={[
                 {
-                  label: L('Build & Publish', 'Build & Publish'),
+                  label: L('Bangun & Bagikan', 'Build & Share'),
                   active: navScope === 'project' && activeTab === 'preview' && previewSubTab === 'build',
                   onClick: () => openPreviewTab('build'),
                 },
                 {
-                  label: L('Snapshot Build', 'Build Snapshots'),
+                  label: L('Daftar Build', 'Build List'),
                   active: navScope === 'project' && activeTab === 'preview' && previewSubTab === 'builds',
                   onClick: () => openPreviewTab('builds'),
                 },
@@ -1261,8 +1257,8 @@ export function App() {
               expanded={expandedMenus.gatekeeper}
               onToggle={() => handleDropdownHeaderClick('gatekeeper')}
               icon={<ShieldCheck className="w-4 h-4" />}
-              label="Gatekeeper"
-              badge={activeWorkspace && inReviewCount > 0 ? `${inReviewCount} PR` : undefined}
+              label={L('Review & Merge', 'Review & Merge')}
+              badge={activeWorkspace && inReviewCount > 0 ? String(inReviewCount) : undefined}
               badgeTone="violet"
               items={[
                 {
@@ -1273,14 +1269,14 @@ export function App() {
                   onClick: () => openGatekeeperTab('queue'),
                 },
                 {
-                  label: L('Audit Webhook', 'Webhook Audit'),
+                  label: L('Riwayat Webhook', 'Webhook Logs'),
                   active:
                     navScope === 'project' && activeTab === 'gatekeeper' && gatekeeperSubTab === 'audit',
                   badge: webhookEvents.length > 0 ? String(webhookEvents.length) : undefined,
                   onClick: () => openGatekeeperTab('audit'),
                 },
                 {
-                  label: L('Simulator Webhook', 'Webhook Simulator'),
+                  label: L('Simulasi Push', 'Push Simulator'),
                   active:
                     navScope === 'project' &&
                     activeTab === 'gatekeeper' &&
@@ -1317,7 +1313,7 @@ export function App() {
                   onClick: () => openProjectManage('team'),
                 },
                 {
-                  label: L('Repo & Info Proyek', 'Repo & Details'),
+                  label: L('Repositori & Info', 'Repository & Info'),
                   active: navScope === 'project' && activeTab === 'manage' && manageSubTab === 'repo',
                   onClick: () => openProjectManage('repo'),
                 },
@@ -1389,7 +1385,7 @@ export function App() {
                             : 'bg-zinc-800 text-zinc-400'
                       }`}
                     >
-                      {isLive ? 'LIVE' : m.role === 'leader' ? 'Lead' : L('Anggota', 'Member')}
+                      {isLive ? 'LIVE' : m.role === 'leader' ? L('Ketua', 'Lead') : L('Anggota', 'Member')}
                     </span>
                   </div>
                 );
@@ -1399,7 +1395,7 @@ export function App() {
         ) : (
           <nav className="space-y-1">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 px-2 pb-1">
-              Platform
+              {L('Menu Utama', 'Menu')}
             </div>
             <SidebarItem
               active={navScope === 'console' && consoleSection === 'home'}
@@ -1426,7 +1422,7 @@ export function App() {
               active={navScope === 'console' && consoleSection === 'repos'}
               onClick={() => openConsoleSection('repos')}
               icon={<FolderGit2 className="w-4 h-4" />}
-              label={L('Repo GitHub', 'GitHub Repos')}
+              label={L('Repositori GitHub', 'GitHub Repos')}
               badge={repos.length > 0 ? String(repos.length) : undefined}
               badgeTone="cyan"
             />
@@ -1533,7 +1529,9 @@ export function App() {
                       : 'bg-cyan-500/12 border-cyan-500/25 text-cyan-300'
                   }`}
                 >
-                  {activeProjectRole === 'leader' ? 'Project Lead' : L('Kontributor', 'Contributor')}
+                  {activeProjectRole === 'leader'
+                    ? L('Ketua Proyek', 'Project Lead')
+                    : L('Kontributor', 'Contributor')}
                 </span>
               )}
             </div>

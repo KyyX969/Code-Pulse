@@ -72,7 +72,7 @@ export function CommandPalette({
       {
         id: 'nav-sync',
         group: L('Navigasi', 'Navigation'),
-        label: L('Buka Zero-Git Sync Engine', 'Go to Zero-Git Sync Engine'),
+        label: L('Buka Sinkronisasi Proyek', 'Go to Project Sync'),
         hint: 'G Z',
         icon: <FolderSync className="w-4 h-4 text-emerald-400" />,
         run: () => onNavigate('sync'),
@@ -80,7 +80,7 @@ export function CommandPalette({
       {
         id: 'nav-preview',
         group: L('Navigasi', 'Navigation'),
-        label: L('Buka Team Snapshot Preview', 'Go to Team Snapshot Preview'),
+        label: L('Buka Pratinjau Aplikasi', 'Go to App Preview'),
         hint: 'G P',
         icon: <Globe className="w-4 h-4 text-cyan-400" />,
         run: () => onNavigate('preview'),
@@ -88,7 +88,7 @@ export function CommandPalette({
       {
         id: 'nav-gatekeeper',
         group: L('Navigasi', 'Navigation'),
-        label: L('Buka Gatekeeper & Webhook', 'Go to Gatekeeper & Webhooks'),
+        label: L('Buka Review & Merge', 'Go to Review & Merge'),
         hint: 'G G',
         icon: <ShieldCheck className="w-4 h-4 text-violet-400" />,
         run: () => onNavigate('gatekeeper'),
@@ -96,7 +96,7 @@ export function CommandPalette({
       {
         id: 'nav-live',
         group: L('Navigasi', 'Navigation'),
-        label: L('Buka Monitor Layar Langsung (WebRTC)', 'Go to Live Screen Monitor (WebRTC)'),
+        label: L('Buka Monitor Langsung', 'Go to Live Monitor'),
         hint: 'G L',
         icon: <Monitor className="w-4 h-4 text-cyan-400" />,
         run: () => onNavigate('live'),
@@ -104,7 +104,7 @@ export function CommandPalette({
       {
         id: 'nav-manage',
         group: L('Navigasi', 'Navigation'),
-        label: L('Kelola Tim, Undangan & Repository', 'Manage Team, Invitations & Repository'),
+        label: L('Kelola Tim, Undangan & Repositori', 'Manage Team, Invitations & Repository'),
         hint: 'G T',
         icon: <SlidersHorizontal className="w-4 h-4 text-zinc-300" />,
         run: () => onNavigate('manage'),

@@ -422,8 +422,8 @@ export function useZeroGitSync({ workspaceId, onToast }: UseZeroGitSyncParams) {
         onToast(
           'success',
           L(
-            `Push Snapshot v${snapshot.version} berhasil (${snapshot.changedCount} perubahan disinkronkan)!`,
-            `Pushed Snapshot v${snapshot.version} (${snapshot.changedCount} changes synced)!`,
+            `Push v${snapshot.version} berhasil (${snapshot.changedCount} file disinkronkan)!`,
+            `Push v${snapshot.version} succeeded (${snapshot.changedCount} files synced)!`,
           ),
         );
         return true;
@@ -495,8 +495,8 @@ export function useZeroGitSync({ workspaceId, onToast }: UseZeroGitSyncParams) {
         onToast(
           'success',
           L(
-            `Pull Sync v${detail.snapshot.version} selesai: ${res.written} berkas ditulis, ${res.deleted} berkas dihapus.`,
-            `Pull Sync v${detail.snapshot.version} complete: ${res.written} written, ${res.deleted} deleted.`,
+            `Pull v${detail.snapshot.version} selesai: ${res.written} file ditulis, ${res.deleted} file dihapus.`,
+            `Pull v${detail.snapshot.version} complete: ${res.written} written, ${res.deleted} deleted.`,
           ),
         );
       } catch (err) {

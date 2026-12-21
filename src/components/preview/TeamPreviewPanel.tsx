@@ -323,7 +323,7 @@ export function TeamPreviewPanel({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[11px] font-semibold">
                 <Globe className="w-3.5 h-3.5 shrink-0" />
-                {L('IN-APP TEAM SNAPSHOT PREVIEW', 'IN-APP TEAM SNAPSHOT PREVIEW')}
+                {L('PRATINJAU APLIKASI TIM', 'TEAM APP PREVIEW')}
               </span>
               <span
                 className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-md border ${
@@ -334,17 +334,17 @@ export function TeamPreviewPanel({
               >
                 <Laptop className="w-3 h-3 shrink-0" />
                 {isDesktop
-                  ? L('TinyHTTP Embedded Server Siap', 'TinyHTTP Embedded Server Ready')
+                  ? L('Server Lokal Siap', 'Local Preview Server Ready')
                   : L('Mode Unduh Web', 'Web Download Mode')}
               </span>
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">
-              {L('Build & Publish Snapshot Pratinjau', 'Build & Publish Preview Snapshot')}
+              {L('Bangun & Bagikan Pratinjau Aplikasi', 'Build & Share App Preview')}
             </h1>
             <p className="text-xs text-zinc-400">
               {L(
-                'Rust mengompilasi proyek lokal, mengemas hasil build (.zip) ke Supabase Storage privat, dan siap dibuka tim terisolasi lewat server 127.0.0.1.',
-                'Rust compiles your local project, packages the build (.zip) to private Supabase Storage, ready for teammates inside isolated 127.0.0.1 preview windows.',
+                'Bangun proyek lokal Anda dan bagikan hasilnya agar seluruh anggota tim bisa menguji aplikasi langsung di dalam CodePulse.',
+                'Build your local project and share it privately so every teammate can test the app right inside CodePulse.',
               )}
             </p>
           </div>
@@ -372,7 +372,7 @@ export function TeamPreviewPanel({
               >
                 <Clock className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  {L(`Snapshot Build (${previews.length})`, `Build Snapshots (${previews.length})`)}
+                  {L(`Daftar Build (${previews.length})`, `Build List (${previews.length})`)}
                 </span>
               </button>
             )}
@@ -385,7 +385,7 @@ export function TeamPreviewPanel({
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
               <h2 className="text-sm font-semibold text-white flex items-center gap-2">
                 <Rocket className="w-4 h-4 text-indigo-400 shrink-0" />
-                <span>{L('Publish Team Preview Baru', 'Publish New Team Preview')}</span>
+                <span>{L('Bangun Pratinjau Baru', 'Build New Preview')}</span>
               </h2>
               {localFolder ? (
                 <code className="text-[11px] font-mono text-cyan-300 bg-zinc-950 px-2.5 py-1 rounded-lg border border-white/10 truncate max-w-[300px]">
@@ -451,8 +451,8 @@ export function TeamPreviewPanel({
                   <Archive className="w-4 h-4 shrink-0" />
                   <span>
                     {building
-                      ? L('Membangun & Mengunggah .zip...', 'Building & Uploading .zip...')
-                      : L('Build & Publish Team Preview', 'Build & Publish Team Preview')}
+                      ? L('Membangun & Mengunggah...', 'Building & Uploading...')
+                      : L('Bangun & Bagikan Pratinjau', 'Build & Share Preview')}
                   </span>
                 </button>
 
@@ -536,7 +536,7 @@ export function TeamPreviewPanel({
               </span>
             </div>
             <h1 className="text-xl font-bold text-white tracking-tight">
-              {L('Snapshot Build Tersedia', 'Published Build Snapshots')}
+              {L('Daftar Build Pratinjau Tim', 'Team Preview Build List')}
             </h1>
             <p className="text-xs text-zinc-400">
               {L(
