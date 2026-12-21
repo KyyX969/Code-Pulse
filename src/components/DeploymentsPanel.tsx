@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   Clock,
   Copy,
@@ -19,10 +20,14 @@ import { useLanguage } from '../lib/i18nContext.ts';
 import { VercelDeployConfigurator } from './VercelDeployConfigurator.tsx';
 import { VercelIcon } from './VercelIcon.tsx';
 
+export type DeploymentSubTab = 'monitor' | 'config';
+
 interface DeploymentsPanelProps {
   workspace: Workspace;
   deployments: Deployment[];
   currentUser: PublicUser;
+  activeSubTab?: DeploymentSubTab;
+  onChangeSubTab?: (tab: DeploymentSubTab) => void;
   onWorkspaceUpdated?: (ws: Workspace) => void;
   onUserUpdated?: (user: PublicUser) => void;
   onDeploymentCreated: (deployment: Deployment) => void;
@@ -34,6 +39,8 @@ export function DeploymentsPanel({
   workspace,
   deployments,
   currentUser,
+  activeSubTab = 'monitor',
+  onChangeSubTab,
   onWorkspaceUpdated,
   onUserUpdated,
   onDeploymentCreated,
@@ -43,7 +50,6 @@ export function DeploymentsPanel({
   const { L, locale } = useLanguage();
   const [deploying, setDeploying] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [configOpen, setConfigOpen] = useState(false);
 
   const activeDeployment =
     deployments.find((d) => d.id === selectedId) || deployments[0] || null;
@@ -91,26 +97,104 @@ export function DeploymentsPanel({
     onToast('info', L('Log build disalin ke clipboard.', 'Build logs copied to clipboard.'));
   }
 
+  /* ============================================================================
+   * PAGE 2: Vercel Token, Project Provisioning, Build & Env Configuration
+   * ============================================================================ */
+  if (activeSubTab === 'config') {
+    return (
+      <div className="space-y-6">
+        <div className="cp-panel rounded-2xl p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/10 text-white text-[11px] font-semibold">
+                <VercelIcon className="w-3 h-3 text-white shrink-0" />
+                {L('KONFIGURASI BUILD & ENV VERCEL', 'VERCEL BUILD & ENV CONFIG')}
+              </span>
+              <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/25 text-indigo-300">
+                {!currentUser.vercelConnected
+                  ? L('Mode Simulasi', 'Simulation Mode')
+                  : workspace.vercelProjectId
+                    ? L('Terhubung', 'Connected')
+                    : L('Siap Diprovision', 'Ready to Provision')}
+              </span>
+            </div>
+            <h1 className="text-xl font-bold text-white tracking-tight">
+              {L('Konfigurasi Token, Build & Environment Vercel', 'Vercel Token, Build & Env Config')}
+            </h1>
+            <p className="text-xs text-zinc-400">
+              {L(
+                'Hubungkan Token Vercel, atur perintah build, direktori output, serta variabel environment rahasia untuk proyek ini.',
+                'Connect your Vercel token, configure build commands, output directory, and encrypted environment variables for this workspace.',
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-medium text-zinc-200 transition cursor-pointer whitespace-nowrap"
+              >
+                <span>{L('Integrasi & Vault', 'Integrations & Vault')}</span>
+              </button>
+            )}
+            {onChangeSubTab && (
+              <button
+                type="button"
+                onClick={() => onChangeSubTab('monitor')}
+                className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                <span>{L('Riwayat & Log Build', 'History & Build Logs')}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="cp-panel rounded-2xl p-6 space-y-4">
+          <VercelDeployConfigurator
+            key={workspace.id}
+            workspace={workspace}
+            currentUser={currentUser}
+            showDeployButton
+            onWorkspaceUpdated={(ws) => onWorkspaceUpdated?.(ws)}
+            onUserUpdated={onUserUpdated}
+            onDeploymentCreated={(dep) => {
+              onDeploymentCreated(dep);
+              setSelectedId(dep.id);
+              onChangeSubTab?.('monitor');
+            }}
+            onToast={onToast}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  /* ============================================================================
+   * PAGE 1: Deployment History & Build Console
+   * ============================================================================ */
   return (
     <div className="space-y-6">
       {/* Top Deployment Hero */}
-      <div className="cp-panel rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
-        <div className="space-y-2 relative z-10">
-          <div className="flex items-center gap-2">
+      <div className="cp-panel rounded-2xl p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-6 relative overflow-hidden">
+        <div className="space-y-2 relative z-10 min-w-0 max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/10 text-white text-[11px] font-semibold tracking-wide">
-              <VercelIcon className="w-3 h-3 text-white" />
+              <VercelIcon className="w-3 h-3 text-white shrink-0" />
               {L('DEPLOYMENT EDGE VERCEL', 'VERCEL EDGE DEPLOYMENT')}
             </span>
-            <span className="text-xs font-mono text-zinc-400">
+            <span className="text-xs font-mono text-zinc-400 truncate">
               {workspace.vercelProjectName || workspace.githubRepo || workspace.slug}
             </span>
           </div>
-          <h2 className="text-xl font-bold text-white tracking-tight">
-            {L('Deployment Produksi Sekali Klik', 'One-Click Production Deployment')}
-          </h2>
+          <h1 className="text-xl font-bold text-white tracking-tight">
+            {L('Deployment Produksi & Monitor Build', 'Production Deployments & Build Monitor')}
+          </h1>
           <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-400">
             <span className="inline-flex items-center gap-1.5 font-mono text-zinc-300">
-              <GitBranch className="w-3.5 h-3.5 text-cyan-400" />
+              <GitBranch className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               Branch: {workspace.defaultBranch}
             </span>
             <span>
@@ -141,18 +225,14 @@ export function DeploymentsPanel({
               <span>{L('Khusus Ketua Proyek', 'Leader Only')}</span>
             </div>
           )}
-          {currentUser.vercelConnected && workspace.vercelProjectId && (
+          {onChangeSubTab && (
             <button
               type="button"
-              onClick={() => setConfigOpen((prev) => !prev)}
+              onClick={() => onChangeSubTab('config')}
               className="h-10 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/12 text-zinc-200 text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-              <span>
-                {configOpen
-                  ? L('Sembunyikan Konfigurasi Build', 'Hide Build Config')
-                  : L('Konfigurasi Build & Env', 'Build & Env Config')}
-              </span>
+              <span>{L('Konfigurasi Vercel', 'Vercel Config')}</span>
             </button>
           )}
           <button
@@ -171,59 +251,28 @@ export function DeploymentsPanel({
         </div>
       </div>
 
-      {(!currentUser.vercelConnected || !workspace.vercelProjectId || configOpen) && (
-        <div
-          className={`cp-panel rounded-2xl p-5 space-y-4 ${
-            !currentUser.vercelConnected || !workspace.vercelProjectId
-              ? 'border border-indigo-500/25'
-              : ''
-          }`}
-        >
-          {(!currentUser.vercelConnected || !workspace.vercelProjectId) && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs font-medium text-indigo-200">
-                {!currentUser.vercelConnected
-                  ? L(
-                      'Hubungkan Token Vercel Anda sekali di bawah ini untuk membuat & deploy langsung dari CodePulse.',
-                      'Link your Vercel token once below to provision & deploy directly from CodePulse.',
-                    )
-                  : L(
-                      'Atur konfigurasi build & environment di bawah—CodePulse membuat proyek di Vercel secara otomatis tanpa perlu membuka vercel.com/new.',
-                      'Configure build & environment settings below—CodePulse creates the project on Vercel automatically without needing vercel.com/new.',
-                    )}
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/25 text-indigo-300">
-                  {!currentUser.vercelConnected
-                    ? L('Mode Simulasi', 'Simulation Mode')
-                    : L('Siap Diprovision', 'Ready to Provision')}
-                </span>
-                {onOpenSettings && (
-                  <button
-                    type="button"
-                    onClick={onOpenSettings}
-                    className="text-[11px] font-medium text-zinc-400 hover:text-white cursor-pointer"
-                  >
-                    {L('Integrasi & Vault', 'Integrations & Vault')}
-                  </button>
+      {/* Compact prompt banner when Vercel isn't linked yet */}
+      {(!currentUser.vercelConnected || !workspace.vercelProjectId) && onChangeSubTab && (
+        <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-indigo-200">
+            {!currentUser.vercelConnected
+              ? L(
+                  'Token Vercel belum terhubung. Atur token & proyek di halaman Konfigurasi Vercel agar deployment berjalan live (bukan simulasi).',
+                  'Vercel token is not linked yet. Configure your token & project in Vercel Config for live edge deployments.',
+                )
+              : L(
+                  'Proyek Vercel belum dipilih. Buka halaman Konfigurasi Vercel untuk menghubungkan proyek.',
+                  'No Vercel project linked yet. Open Vercel Config to provision your project.',
                 )}
-              </div>
-            </div>
-          )}
-
-          <VercelDeployConfigurator
-            key={workspace.id}
-            workspace={workspace}
-            currentUser={currentUser}
-            showDeployButton
-            onWorkspaceUpdated={(ws) => onWorkspaceUpdated?.(ws)}
-            onUserUpdated={onUserUpdated}
-            onDeploymentCreated={(dep) => {
-              onDeploymentCreated(dep);
-              setSelectedId(dep.id);
-            }}
-            onToast={onToast}
-          />
+          </p>
+          <button
+            type="button"
+            onClick={() => onChangeSubTab('config')}
+            className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span>{L('Buka Konfigurasi Vercel', 'Open Vercel Config')}</span>
+          </button>
         </div>
       )}
 
@@ -231,9 +280,9 @@ export function DeploymentsPanel({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 cp-panel rounded-2xl p-5 space-y-3.5">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-white">
+            <h2 className="text-sm font-semibold text-white">
               {L('Riwayat Deployment', 'Deployment History')}
-            </h3>
+            </h2>
             <span className="text-xs font-mono text-zinc-500 tabular-nums">
               {deployments.length} {L('total', 'total')}
             </span>
@@ -322,11 +371,11 @@ export function DeploymentsPanel({
                       href={activeDeployment.previewUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-semibold transition"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-semibold transition whitespace-nowrap"
                     >
-                      <Globe className="w-3.5 h-3.5" />
+                      <Globe className="w-3.5 h-3.5 shrink-0" />
                       <span>{L('Buka Pratinjau', 'Visit Preview')}</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                     </a>
                   ))}
               </div>
@@ -342,15 +391,8 @@ export function DeploymentsPanel({
                       <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                       <span className="text-zinc-300">
                         {L(
-                          'Hanya output simulasi — hubungkan Proyek Vercel di ',
-                          'Simulation output only — link a Vercel Project in ',
-                        )}
-                        <strong className="text-white">
-                          {L('Konfigurasi Build di atas', 'Build Configuration above')}
-                        </strong>{' '}
-                        {L(
-                          'untuk memublikasikan URL Vercel aktif.',
-                          'to publish a live Vercel URL.',
+                          'Output simulasi — hubungkan Proyek Vercel di Konfigurasi Vercel untuk URL HTTPS live.',
+                          'Simulation output — link a Vercel Project in Vercel Config for a live HTTPS URL.',
                         )}
                       </span>
                     </div>
@@ -386,7 +428,7 @@ export function DeploymentsPanel({
                       <span className="w-2.5 h-2.5 rounded-full bg-amber-500/70" />
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/70" />
                     </div>
-                    <Terminal className="w-3.5 h-3.5 text-indigo-400" />
+                    <Terminal className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                     <span className="font-mono">
                       {L('Output Build Vercel', 'Vercel Build Output')}
                     </span>

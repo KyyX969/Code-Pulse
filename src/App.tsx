@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
   FolderGit2,
   FolderSync,
@@ -48,6 +49,8 @@ import { type AuthNotice, AuthPage } from './components/AuthPage.tsx';
 import { CodePulseLogo } from './components/CodePulseLogo.tsx';
 import type { PaletteTab } from './components/CommandPalette.tsx';
 import type { ConsoleSection } from './components/ConsoleViews.tsx';
+import type { DeploymentSubTab } from './components/DeploymentsPanel.tsx';
+import type { GatekeeperSubTab } from './components/GatekeeperCenter.tsx';
 import { LanguageToggle } from './components/LanguageToggle.tsx';
 import {
   LocalFolderPickerBox,
@@ -55,7 +58,9 @@ import {
 } from './components/LocalFolderPickerBox.tsx';
 import { CodePulseSplashLoader, WorkspaceViewSkeleton } from './components/LoadingUI.tsx';
 import { OtaUpdateBanner } from './components/OtaUpdateBanner.tsx';
+import type { TeamPreviewSubTab } from './components/preview/TeamPreviewPanel.tsx';
 import type { ProjectManageSubTab } from './components/ProjectManageView.tsx';
+import type { ZeroGitSubTab } from './components/sync/ZeroGitSyncPanel.tsx';
 import { useAutoOtaUpdate } from './hooks/useAutoOtaUpdate.ts';
 import { useTauriEvents } from './hooks/useTauriEvents.ts';
 import { api, getStoredSessionToken } from './lib/api.ts';
@@ -331,6 +336,19 @@ export function App() {
   const [activeTab, setActiveTab] = useState<PaletteTab>('board');
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [manageSubTab, setManageSubTab] = useState<ProjectManageSubTab>('team');
+  const [syncSubTab, setSyncSubTab] = useState<ZeroGitSubTab>('transfer');
+  const [previewSubTab, setPreviewSubTab] = useState<TeamPreviewSubTab>('build');
+  const [gatekeeperSubTab, setGatekeeperSubTab] = useState<GatekeeperSubTab>('queue');
+  const [deploySubTab, setDeploySubTab] = useState<DeploymentSubTab>('monitor');
+  const [expandedMenus, setExpandedMenus] = useState<
+    Record<'sync' | 'preview' | 'gatekeeper' | 'deployments' | 'manage', boolean>
+  >({
+    sync: false,
+    preview: false,
+    gatekeeper: false,
+    deployments: false,
+    manage: false,
+  });
   const [showNewWorkspace, setShowNewWorkspace] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -662,6 +680,15 @@ export function App() {
 
   async function handleEnterProject(workspaceId: string, initialTab: PaletteTab = 'board') {
     setActiveTab(initialTab);
+    if (
+      initialTab === 'sync' ||
+      initialTab === 'preview' ||
+      initialTab === 'gatekeeper' ||
+      initialTab === 'deployments' ||
+      initialTab === 'manage'
+    ) {
+      setExpandedMenus((prev) => ({ ...prev, [initialTab]: true }));
+    }
     setNavScope('project');
     setMobileMenuOpen(false);
     if (workspaceId !== activeWorkspaceId) {
@@ -931,6 +958,10 @@ export function App() {
               setDeployments([]);
               setLiveSessions([]);
               setActiveTab(uploadedFilesCount > 0 ? 'sync' : 'board');
+              if (uploadedFilesCount > 0) {
+                setSyncSubTab('transfer');
+                setExpandedMenus((prev) => ({ ...prev, sync: true }));
+              }
               setNavScope('project');
               setShowOnboarding(false);
             }}
@@ -965,6 +996,8 @@ export function App() {
     setMobileMenuOpen(false);
   }
 
+  type SidebarDropdownKey = keyof typeof expandedMenus;
+
   function openProjectTab(tab: PaletteTab) {
     if (!activeWorkspace) {
       setShowNewWorkspace(true);
@@ -972,6 +1005,83 @@ export function App() {
       return;
     }
     setActiveTab(tab);
+    if (
+      tab === 'sync' ||
+      tab === 'preview' ||
+      tab === 'gatekeeper' ||
+      tab === 'deployments' ||
+      tab === 'manage'
+    ) {
+      setExpandedMenus((prev) => ({ ...prev, [tab]: true }));
+    }
+    setNavScope('project');
+    setMobileMenuOpen(false);
+  }
+
+  function handleDropdownHeaderClick(key: SidebarDropdownKey) {
+    if (!activeWorkspace) {
+      setShowNewWorkspace(true);
+      setMobileMenuOpen(false);
+      return;
+    }
+    const isAlreadyInGroup = navScope === 'project' && activeTab === key;
+    if (!isAlreadyInGroup) {
+      setActiveTab(key);
+      setNavScope('project');
+      setExpandedMenus((prev) => ({ ...prev, [key]: true }));
+    } else {
+      setExpandedMenus((prev) => ({ ...prev, [key]: !prev[key] }));
+    }
+  }
+
+  function openZeroGitTab(subTab: ZeroGitSubTab = 'transfer') {
+    if (!activeWorkspace) {
+      setShowNewWorkspace(true);
+      setMobileMenuOpen(false);
+      return;
+    }
+    setSyncSubTab(subTab);
+    setActiveTab('sync');
+    setExpandedMenus((prev) => ({ ...prev, sync: true }));
+    setNavScope('project');
+    setMobileMenuOpen(false);
+  }
+
+  function openPreviewTab(subTab: TeamPreviewSubTab = 'build') {
+    if (!activeWorkspace) {
+      setShowNewWorkspace(true);
+      setMobileMenuOpen(false);
+      return;
+    }
+    setPreviewSubTab(subTab);
+    setActiveTab('preview');
+    setExpandedMenus((prev) => ({ ...prev, preview: true }));
+    setNavScope('project');
+    setMobileMenuOpen(false);
+  }
+
+  function openGatekeeperTab(subTab: GatekeeperSubTab = 'queue') {
+    if (!activeWorkspace) {
+      setShowNewWorkspace(true);
+      setMobileMenuOpen(false);
+      return;
+    }
+    setGatekeeperSubTab(subTab);
+    setActiveTab('gatekeeper');
+    setExpandedMenus((prev) => ({ ...prev, gatekeeper: true }));
+    setNavScope('project');
+    setMobileMenuOpen(false);
+  }
+
+  function openDeployTab(subTab: DeploymentSubTab = 'monitor') {
+    if (!activeWorkspace) {
+      setShowNewWorkspace(true);
+      setMobileMenuOpen(false);
+      return;
+    }
+    setDeploySubTab(subTab);
+    setActiveTab('deployments');
+    setExpandedMenus((prev) => ({ ...prev, deployments: true }));
     setNavScope('project');
     setMobileMenuOpen(false);
   }
@@ -984,9 +1094,46 @@ export function App() {
     }
     setManageSubTab(subTab);
     setActiveTab('manage');
+    setExpandedMenus((prev) => ({ ...prev, manage: true }));
     setNavScope('project');
     setMobileMenuOpen(false);
   }
+
+  const activeSubTabLabel = (() => {
+    if (navScope !== 'project') return null;
+    if (activeTab === 'sync') {
+      return syncSubTab === 'history'
+        ? L('Riwayat Snapshot', 'Snapshot History')
+        : syncSubTab === 'diff'
+          ? L('Inspeksi & Diff', 'File Diff')
+          : L('Push & Pull', 'Push & Pull');
+    }
+    if (activeTab === 'preview') {
+      return previewSubTab === 'builds'
+        ? L('Snapshot Build', 'Build Snapshots')
+        : previewSubTab === 'viewport'
+          ? L('Layar Pratinjau', 'Preview Screen')
+          : L('Build & Publish', 'Build & Publish');
+    }
+    if (activeTab === 'gatekeeper') {
+      return gatekeeperSubTab === 'audit'
+        ? L('Audit Webhook', 'Webhook Audit')
+        : gatekeeperSubTab === 'simulator'
+          ? L('Simulator Webhook', 'Webhook Simulator')
+          : L('Antrean Review', 'Review Queue');
+    }
+    if (activeTab === 'deployments') {
+      return deploySubTab === 'config'
+        ? L('Konfigurasi Vercel', 'Vercel Config')
+        : L('Riwayat & Log Build', 'History & Logs');
+    }
+    if (activeTab === 'manage') {
+      return manageSubTab === 'repo'
+        ? L('Repository & Info', 'Repository & Info')
+        : L('Tim & Undangan', 'Team & Invites');
+    }
+    return null;
+  })();
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-[#0b0c12] border-r border-white/8">
@@ -1110,33 +1257,99 @@ export function App() {
               label={L('Papan Kanban', 'Kanban Board')}
               badge={activeWorkspace && tasks.length > 0 ? String(tasks.length) : undefined}
             />
-            <SidebarItem
+
+            <SidebarDropdown
               active={navScope === 'project' && activeTab === 'sync'}
-              onClick={() => openProjectTab('sync')}
+              expanded={expandedMenus.sync}
+              onToggle={() => handleDropdownHeaderClick('sync')}
               icon={<FolderSync className="w-4 h-4" />}
               label="Zero-Git Sync"
               badge={isDesktop ? 'SHA-256' : undefined}
               badgeTone="emerald"
+              items={[
+                {
+                  label: L('Push & Pull', 'Push & Pull'),
+                  active: navScope === 'project' && activeTab === 'sync' && syncSubTab === 'transfer',
+                  onClick: () => openZeroGitTab('transfer'),
+                },
+                {
+                  label: L('Riwayat Snapshot', 'Snapshot History'),
+                  active: navScope === 'project' && activeTab === 'sync' && syncSubTab === 'history',
+                  onClick: () => openZeroGitTab('history'),
+                },
+                {
+                  label: L('Inspeksi & Diff', 'File Diff'),
+                  active: navScope === 'project' && activeTab === 'sync' && syncSubTab === 'diff',
+                  onClick: () => openZeroGitTab('diff'),
+                },
+              ]}
             />
-            <SidebarItem
+
+            <SidebarDropdown
               active={navScope === 'project' && activeTab === 'preview'}
-              onClick={() => openProjectTab('preview')}
+              expanded={expandedMenus.preview}
+              onToggle={() => handleDropdownHeaderClick('preview')}
               icon={<Globe className="w-4 h-4" />}
               label="Team Preview"
               badge={isDesktop ? 'IN-APP' : undefined}
               badgeTone="cyan"
+              items={[
+                {
+                  label: L('Build & Publish', 'Build & Publish'),
+                  active: navScope === 'project' && activeTab === 'preview' && previewSubTab === 'build',
+                  onClick: () => openPreviewTab('build'),
+                },
+                {
+                  label: L('Snapshot Build', 'Build Snapshots'),
+                  active: navScope === 'project' && activeTab === 'preview' && previewSubTab === 'builds',
+                  onClick: () => openPreviewTab('builds'),
+                },
+                {
+                  label: L('Layar Pratinjau', 'Preview Screen'),
+                  active: navScope === 'project' && activeTab === 'preview' && previewSubTab === 'viewport',
+                  onClick: () => openPreviewTab('viewport'),
+                },
+              ]}
             />
-            <SidebarItem
+
+            <SidebarDropdown
               active={navScope === 'project' && activeTab === 'gatekeeper'}
-              onClick={() => openProjectTab('gatekeeper')}
+              expanded={expandedMenus.gatekeeper}
+              onToggle={() => handleDropdownHeaderClick('gatekeeper')}
               icon={<ShieldCheck className="w-4 h-4" />}
               label="Gatekeeper"
               badge={activeWorkspace && inReviewCount > 0 ? `${inReviewCount} PR` : undefined}
               badgeTone="violet"
+              items={[
+                {
+                  label: L('Antrean Review', 'Review Queue'),
+                  active:
+                    navScope === 'project' && activeTab === 'gatekeeper' && gatekeeperSubTab === 'queue',
+                  badge: activeWorkspace && inReviewCount > 0 ? String(inReviewCount) : undefined,
+                  onClick: () => openGatekeeperTab('queue'),
+                },
+                {
+                  label: L('Audit Webhook', 'Webhook Audit'),
+                  active:
+                    navScope === 'project' && activeTab === 'gatekeeper' && gatekeeperSubTab === 'audit',
+                  badge: webhookEvents.length > 0 ? String(webhookEvents.length) : undefined,
+                  onClick: () => openGatekeeperTab('audit'),
+                },
+                {
+                  label: L('Simulator Webhook', 'Webhook Simulator'),
+                  active:
+                    navScope === 'project' &&
+                    activeTab === 'gatekeeper' &&
+                    gatekeeperSubTab === 'simulator',
+                  onClick: () => openGatekeeperTab('simulator'),
+                },
+              ]}
             />
-            <SidebarItem
+
+            <SidebarDropdown
               active={navScope === 'project' && activeTab === 'deployments'}
-              onClick={() => openProjectTab('deployments')}
+              expanded={expandedMenus.deployments}
+              onToggle={() => handleDropdownHeaderClick('deployments')}
               icon={<Rocket className="w-4 h-4" />}
               label={L('Deployment', 'Deployments')}
               badge={activeWorkspace && latestDeploy ? latestDeploy.status : undefined}
@@ -1147,7 +1360,22 @@ export function App() {
                     ? 'rose'
                     : 'amber'
               }
+              items={[
+                {
+                  label: L('Riwayat & Log Build', 'History & Logs'),
+                  active:
+                    navScope === 'project' && activeTab === 'deployments' && deploySubTab === 'monitor',
+                  onClick: () => openDeployTab('monitor'),
+                },
+                {
+                  label: L('Konfigurasi Vercel', 'Vercel Config'),
+                  active:
+                    navScope === 'project' && activeTab === 'deployments' && deploySubTab === 'config',
+                  onClick: () => openDeployTab('config'),
+                },
+              ]}
             />
+
             <SidebarItem
               active={navScope === 'project' && activeTab === 'live'}
               onClick={() => openProjectTab('live')}
@@ -1159,6 +1387,27 @@ export function App() {
                   : undefined
               }
               badgeTone="cyan"
+            />
+
+            <SidebarDropdown
+              active={navScope === 'project' && activeTab === 'manage'}
+              expanded={expandedMenus.manage}
+              onToggle={() => handleDropdownHeaderClick('manage')}
+              icon={<SlidersHorizontal className="w-4 h-4" />}
+              label={L('Kelola Proyek', 'Project Settings')}
+              items={[
+                {
+                  label: L('Tim & Undangan', 'Team & Invites'),
+                  active: navScope === 'project' && activeTab === 'manage' && manageSubTab === 'team',
+                  badge: activeWorkspace ? String(activeWorkspace.members.length) : undefined,
+                  onClick: () => openProjectManage('team'),
+                },
+                {
+                  label: L('Repo & Info Proyek', 'Repo & Details'),
+                  active: navScope === 'project' && activeTab === 'manage' && manageSubTab === 'repo',
+                  onClick: () => openProjectManage('repo'),
+                },
+              ]}
             />
           </nav>
 
@@ -1386,6 +1635,14 @@ export function App() {
                     )
                   : L(TAB_LABELS[activeTab].id, TAB_LABELS[activeTab].en)}
               </span>
+              {activeSubTabLabel && (
+                <>
+                  <span className="text-zinc-700 hidden md:inline">/</span>
+                  <span className="text-indigo-200 font-medium hidden md:inline truncate max-w-[170px]">
+                    {activeSubTabLabel}
+                  </span>
+                </>
+              )}
               {navScope === 'project' && activeProjectRole && (
                 <span
                   className={`hidden sm:inline-flex text-[10px] font-mono uppercase px-2 py-0.5 rounded-md border ${
@@ -1574,6 +1831,8 @@ export function App() {
                     key={`sync-${activeWorkspace.id}`}
                     workspace={activeWorkspace}
                     tasks={tasks}
+                    activeSubTab={syncSubTab}
+                    onChangeSubTab={openZeroGitTab}
                     onToast={pushToast}
                   />
                 )}
@@ -1582,6 +1841,8 @@ export function App() {
                   <TeamPreviewPanel
                     key={`preview-${activeWorkspace.id}`}
                     workspace={activeWorkspace}
+                    activeSubTab={previewSubTab}
+                    onChangeSubTab={openPreviewTab}
                     onToast={pushToast}
                   />
                 )}
@@ -1592,6 +1853,8 @@ export function App() {
                     tasks={tasks}
                     events={webhookEvents}
                     currentUser={currentUser}
+                    activeSubTab={gatekeeperSubTab}
+                    onChangeSubTab={openGatekeeperTab}
                     onWorkspaceUpdated={(ws) =>
                       setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? ws : w)))
                     }
@@ -1606,6 +1869,8 @@ export function App() {
                     workspace={activeWorkspace}
                     deployments={deployments}
                     currentUser={currentUser}
+                    activeSubTab={deploySubTab}
+                    onChangeSubTab={openDeployTab}
                     onWorkspaceUpdated={(ws) =>
                       setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? ws : w)))
                     }
@@ -1663,10 +1928,7 @@ export function App() {
           open={paletteOpen}
           onClose={() => setPaletteOpen(false)}
           tasks={tasks}
-          onNavigate={(tab) => {
-            setNavScope('project');
-            setActiveTab(tab);
-          }}
+          onNavigate={(tab) => openProjectTab(tab)}
           onSelectTask={(task) => setSelectedTask(task)}
           onNewTask={() => {
             setNavScope('project');
@@ -1703,6 +1965,10 @@ export function App() {
             await loadWorkspaceData(ws.id);
             setShowNewWorkspace(false);
             setActiveTab(uploadedFilesCount > 0 ? 'sync' : 'board');
+            if (uploadedFilesCount > 0) {
+              setSyncSubTab('transfer');
+              setExpandedMenus((prev) => ({ ...prev, sync: true }));
+            }
             setNavScope('project');
             pushToast(
               'success',
@@ -1725,6 +1991,17 @@ export function App() {
   );
 }
 
+const SIDEBAR_BADGE_TONES = {
+  zinc: 'bg-zinc-800 text-zinc-300',
+  violet: 'bg-violet-500/20 text-violet-300',
+  emerald: 'bg-emerald-500/20 text-emerald-300',
+  rose: 'bg-rose-500/20 text-rose-300',
+  amber: 'bg-amber-500/20 text-amber-300',
+  cyan: 'bg-cyan-500/20 text-cyan-300',
+} as const;
+
+type SidebarBadgeTone = keyof typeof SIDEBAR_BADGE_TONES;
+
 function SidebarItem({
   active,
   onClick,
@@ -1738,17 +2015,8 @@ function SidebarItem({
   icon: React.ReactNode;
   label: string;
   badge?: string;
-  badgeTone?: 'zinc' | 'violet' | 'emerald' | 'rose' | 'amber' | 'cyan';
+  badgeTone?: SidebarBadgeTone;
 }) {
-  const toneClasses: Record<NonNullable<typeof badgeTone>, string> = {
-    zinc: 'bg-zinc-800 text-zinc-300',
-    violet: 'bg-violet-500/20 text-violet-300',
-    emerald: 'bg-emerald-500/20 text-emerald-300',
-    rose: 'bg-rose-500/20 text-rose-300',
-    amber: 'bg-amber-500/20 text-amber-300',
-    cyan: 'bg-cyan-500/20 text-cyan-300',
-  };
-
   return (
     <button
       type="button"
@@ -1765,12 +2033,104 @@ function SidebarItem({
       </span>
       {badge && (
         <span
-          className={`px-1.5 py-0.5 rounded font-mono text-[10px] shrink-0 tabular-nums ${toneClasses[badgeTone]}`}
+          className={`px-1.5 py-0.5 rounded font-mono text-[10px] shrink-0 tabular-nums ${SIDEBAR_BADGE_TONES[badgeTone]}`}
         >
           {badge}
         </span>
       )}
     </button>
+  );
+}
+
+function SidebarDropdown({
+  active,
+  expanded,
+  onToggle,
+  icon,
+  label,
+  badge,
+  badgeTone = 'zinc',
+  items,
+}: {
+  active: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+  icon: React.ReactNode;
+  label: string;
+  badge?: string;
+  badgeTone?: SidebarBadgeTone;
+  items: Array<{
+    label: string;
+    active: boolean;
+    badge?: string;
+    onClick: () => void;
+  }>;
+}) {
+  return (
+    <div className="space-y-0.5">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
+          active
+            ? 'bg-indigo-500/15 text-white border border-indigo-500/30 shadow-sm'
+            : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
+        }`}
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <span className={active ? 'text-indigo-400 shrink-0' : 'text-zinc-500 shrink-0'}>
+            {icon}
+          </span>
+          <span className="truncate">{label}</span>
+        </span>
+        <span className="flex items-center gap-1.5 shrink-0">
+          {badge && (
+            <span
+              className={`px-1.5 py-0.5 rounded font-mono text-[10px] shrink-0 tabular-nums ${SIDEBAR_BADGE_TONES[badgeTone]}`}
+            >
+              {badge}
+            </span>
+          )}
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-zinc-500 transition-transform duration-150 ${
+              expanded ? 'rotate-180 text-zinc-300' : ''
+            }`}
+          />
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="ml-4 pl-2.5 border-l border-white/10 space-y-0.5 py-0.5">
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={item.onClick}
+              className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer ${
+                item.active
+                  ? 'bg-indigo-500/18 text-white border border-indigo-400/25'
+                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
+              }`}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    item.active ? 'bg-indigo-400' : 'bg-zinc-600'
+                  }`}
+                />
+                <span className="truncate">{item.label}</span>
+              </span>
+              {item.badge && (
+                <span className="px-1.5 py-0.5 rounded bg-zinc-800/90 text-zinc-300 font-mono text-[9px] shrink-0 tabular-nums">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
