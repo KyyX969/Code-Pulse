@@ -4,10 +4,8 @@ import {
   ArrowRight,
   Ban,
   BarChart3,
-  Check,
   CheckCircle2,
   Circle,
-  Copy,
   ExternalLink,
   FolderSync,
   GitBranch,
@@ -48,7 +46,6 @@ import {
 import { FOLDER_STORAGE_PREFIX } from '../lib/localFolderUpload.ts';
 import type { PaletteTab } from './CommandPalette.tsx';
 import { GitHubIcon } from './GitHubIcon.tsx';
-import { IntegrationsVaultView } from './IntegrationsVaultView.tsx';
 import { InvitationsView } from './InvitationsView.tsx';
 import {
   ActivityFeedSkeleton,
@@ -70,9 +67,7 @@ export type ConsoleSection =
   | 'projects'
   | 'invitations'
   | 'repos'
-  | 'activity'
-  | 'guide'
-  | 'vault';
+  | 'activity';
 
 interface ConsoleViewProps {
   section: ConsoleSection;
@@ -186,19 +181,6 @@ export function ConsoleViewRouter({
           workspaces={workspaces}
           onEnterProject={onEnterProject}
           onOpenNewWorkspaceModal={onOpenNewWorkspaceModal}
-        />
-      );
-    case 'guide':
-      return <SetupGuideSection onToast={onToast} />;
-    case 'vault':
-      return (
-        <IntegrationsVaultView
-          currentUser={currentUser}
-          capabilities={capabilities}
-          workspaces={workspaces}
-          repos={repos}
-          onNavigateSection={onNavigateSection}
-          onToast={onToast}
         />
       );
   }
@@ -1502,18 +1484,10 @@ function ProjectsDirectorySection({
           <button
             type="button"
             onClick={onOpenNewWorkspaceModal}
-            className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <UploadCloud className="w-3.5 h-3.5 shrink-0" />
-            <span>{L('Upload Folder Lokal', 'Upload Local Folder')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenNewWorkspaceModal}
             className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold shadow-sm transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>{L('Proyek Baru', 'New Project')}</span>
+            <span>{L('Proyek & Upload', 'Project & Upload')}</span>
           </button>
         </div>
       </div>
@@ -1953,10 +1927,10 @@ function RepositoriesSection({
           <button
             type="button"
             onClick={onOpenNewWorkspaceModal}
-            className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-200 transition cursor-pointer whitespace-nowrap shrink-0"
+            className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <UploadCloud className="w-3.5 h-3.5 shrink-0" />
-            <span>{L('Upload Folder Lokal', 'Upload Local Folder')}</span>
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>{L('Proyek & Upload', 'Project & Upload')}</span>
           </button>
 
           <button
@@ -2006,21 +1980,12 @@ function RepositoriesSection({
       ) : reposLoading ? (
         <RepoGridSkeleton count={6} />
       ) : reposError ? (
-        <div className="cp-panel rounded-2xl p-6 text-xs text-rose-300 flex items-center justify-between">
+        <div className="cp-panel rounded-2xl p-6 text-xs text-rose-300 flex items-center justify-between gap-3">
           <span>{reposError}</span>
           <button
             type="button"
-            onClick={onOpenNewWorkspaceModal}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-200 transition cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <UploadCloud className="w-3.5 h-3.5 shrink-0" />
-            <span>{L('Upload Folder Lokal', 'Upload Local Folder')}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => void onRefreshRepos()}
-            className="px-3 py-1.5 rounded-lg bg-white/10 text-white cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-white/10 text-white cursor-pointer whitespace-nowrap shrink-0"
           >
             {L('Coba Lagi', 'Retry')}
           </button>
@@ -2259,177 +2224,6 @@ function ActivityLogsSection({
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-function SetupGuideSection({
-  onToast,
-}: {
-  onToast: (type: 'success' | 'error' | 'info', message: string) => void;
-}) {
-  const { L, locale } = useLanguage();
-  const webhookUrl = useMemo(() => `${window.location.origin}/api/webhooks/github`, []);
-  const [copiedKey, setCopiedKey] = useState<'hook' | 'commit' | null>(null);
-
-  function copyText(text: string, key: 'hook' | 'commit', label: string) {
-    void navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    onToast('info', L(`${label} disalin ke papan klip.`, `${label} copied to clipboard.`));
-    setTimeout(() => setCopiedKey(null), 1800);
-  }
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white tracking-tight">
-          {L('Panduan Setup & Developer', 'Setup & Developer Guide')}
-        </h1>
-        <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-          {L(
-            'Konfigurasikan sinkronisasi commit otomatis, webhook GitHub, dan sesi langsung WebRTC dengan mudah.',
-            'Configure automated commit syncing, GitHub webhooks, and WebRTC live sessions cleanly.',
-          )}
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="cp-panel rounded-2xl p-6 space-y-4">
-          <h2 className="text-base font-semibold text-white">
-            {L('1. Konvensi Tag Commit (#CP-XX)', '1. Commit Tagging Convention (#CP-XX)')}
-          </h2>
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            {locale === 'id' ? (
-              <>
-                Sertakan kode kartu dari papan Kanban proyek di dalam pesan commit atau judul pull
-                request saat push ke feature branch. CodePulse otomatis melampirkan diff commit dan
-                memindahkan kartu ke <strong>In Review</strong>.
-              </>
-            ) : (
-              <>
-                Include the card code from your project Kanban board inside commit messages or pull
-                request titles when pushing to a feature branch. CodePulse automatically attaches
-                the commit diff and moves the card to <strong>In Review</strong>.
-              </>
-            )}
-          </p>
-          <div className="p-3.5 rounded-xl bg-zinc-950 border border-white/10 flex items-center justify-between gap-2 font-mono text-xs text-cyan-300">
-            <span className="truncate">git commit -m &quot;feat: auth guard #CP-01&quot;</span>
-            <button
-              type="button"
-              onClick={() =>
-                copyText(
-                  'git commit -m "feat: auth guard #CP-01"',
-                  'commit',
-                  L('Contoh perintah git', 'Sample git command'),
-                )
-              }
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 cursor-pointer shrink-0"
-            >
-              {copiedKey === 'commit' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            </button>
-          </div>
-        </div>
-
-        <div className="cp-panel rounded-2xl p-6 space-y-4">
-          <h2 className="text-base font-semibold text-white">
-            {L('2. URL Payload Webhook GitHub', '2. GitHub Webhook Payload URL')}
-          </h2>
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            {locale === 'id' ? (
-              <>
-                Saat menghubungkan repository di GitHub, CodePulse menggunakan endpoint ini untuk
-                event <code>push</code> dan <code>pull_request</code> yang diverifikasi melalui
-                HMAC-SHA256.
-              </>
-            ) : (
-              <>
-                When linking a repository on GitHub, CodePulse uses this endpoint for{' '}
-                <code>push</code> and <code>pull_request</code> events verified via HMAC-SHA256.
-              </>
-            )}
-          </p>
-          <div className="p-3.5 rounded-xl bg-zinc-950 border border-white/10 flex items-center justify-between gap-2 font-mono text-xs text-indigo-300">
-            <span className="truncate">{webhookUrl}</span>
-            <button
-              type="button"
-              onClick={() => copyText(webhookUrl, 'hook', L('URL Webhook', 'Webhook URL'))}
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 cursor-pointer shrink-0"
-            >
-              {copiedKey === 'hook' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            </button>
-          </div>
-        </div>
-
-        <div className="cp-panel rounded-2xl p-6 space-y-3">
-          <h2 className="text-base font-semibold text-white">
-            {L('3. Tata Kelola Peran Tingkat Proyek', '3. Project-Level Role Governance')}
-          </h2>
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            {locale === 'id' ? (
-              <>
-                Hak akses berlaku per workspace proyek, bukan secara global. Membuat workspace
-                menjadikan Anda <strong>Project Lead</strong> proyek tersebut (membuka akses kunci
-                repo dan <em>Approve &amp; Merge</em>), sementara workspace lain tetap independen.
-              </>
-            ) : (
-              <>
-                Your permissions apply per project workspace rather than globally. Creating a
-                workspace makes you that project&apos;s <strong>Project Lead</strong> (unlocking
-                repo locking and <em>Approve &amp; Merge</em>), while keeping your other workspaces
-                independent.
-              </>
-            )}
-          </p>
-        </div>
-
-        <div className="cp-panel rounded-2xl p-6 space-y-3">
-          <h2 className="text-base font-semibold text-white">
-            {L('4. Monitoring IDE WebRTC Langsung', '4. Live WebRTC IDE Monitoring')}
-          </h2>
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            {locale === 'id' ? (
-              <>
-                Buka proyek mana saja lalu masuk ke <strong>Monitor Langsung</strong> → klik{' '}
-                <strong>Mulai Sesi Langsung</strong> dan pilih jendela IDE atau editor kode Anda
-                langsung di Chrome—tanpa plugin atau agen desktop tambahan.
-              </>
-            ) : (
-              <>
-                Open any project and navigate to <strong>Live Monitor</strong> → click{' '}
-                <strong>Start Live Session</strong> and pick your IDE or code editor window directly
-                in Chrome—zero plugins or desktop agents needed.
-              </>
-            )}
-          </p>
-        </div>
-
-        <div className="cp-panel rounded-2xl p-6 space-y-3 lg:col-span-2">
-          <h2 className="text-base font-semibold text-white">
-            {L(
-              '5. Sinkronisasi Zero-Git Lokal & Pratinjau Tim Privat',
-              '5. Local Zero-Git Sync & Private Team Preview',
-            )}
-          </h2>
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            {locale === 'id' ? (
-              <>
-                Tidak perlu akun hosting eksternal saat uji coba tim. Gunakan{' '}
-                <strong>Zero-Git Sync</strong> untuk berbagi kode folder lokal 1-klik lewat sidik
-                jari SHA-256, lalu gunakan <strong>Team Preview</strong> agar seluruh anggota dapat
-                membangun dan menguji aplikasi terisolasi langsung di dalam CodePulse.
-              </>
-            ) : (
-              <>
-                No external hosting accounts required during team testing. Use{' '}
-                <strong>Zero-Git Sync</strong> to push and pull local project folders in 1 click via
-                SHA-256 fingerprinting, then launch <strong>Team Preview</strong> so teammates can
-                build and test the app isolated inside CodePulse.
-              </>
-            )}
-          </p>
-        </div>
-      </div>
     </div>
   );
 }

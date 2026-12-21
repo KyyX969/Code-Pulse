@@ -3,7 +3,6 @@ import {
   Activity,
   AlertCircle,
   ArrowLeft,
-  BookOpen,
   CheckCircle2,
   ChevronDown,
   FolderGit2,
@@ -12,7 +11,6 @@ import {
   Globe,
   Home,
   Kanban,
-  KeyRound,
   Layers,
   Lock,
   LogOut,
@@ -126,8 +124,6 @@ const CONSOLE_SECTION_LABELS: Record<ConsoleSection, { id: string; en: string }>
   invitations: { id: 'Undangan Masuk', en: 'Incoming Invitations' },
   repos: { id: 'Repository GitHub', en: 'GitHub Repositories' },
   activity: { id: 'Aktivitas & Log Audit', en: 'Activity & Audit Logs' },
-  guide: { id: 'Panduan Setup', en: 'Setup & Guide' },
-  vault: { id: 'Integrasi & GitHub', en: 'GitHub & Security' },
 };
 
 const TAB_LABELS: Record<PaletteTab, { id: string; en: string }> = {
@@ -1440,18 +1436,6 @@ export function App() {
               icon={<Activity className="w-4 h-4" />}
               label={L('Log Aktivitas', 'Activity Logs')}
             />
-            <SidebarItem
-              active={navScope === 'console' && consoleSection === 'guide'}
-              onClick={() => openConsoleSection('guide')}
-              icon={<BookOpen className="w-4 h-4" />}
-              label={L('Panduan Setup', 'Setup & Guide')}
-            />
-            <SidebarItem
-              active={navScope === 'console' && consoleSection === 'vault'}
-              onClick={() => openConsoleSection('vault')}
-              icon={<KeyRound className="w-4 h-4" />}
-              label={L('Integrasi & GitHub', 'GitHub & Security')}
-            />
           </nav>
         )}
       </div>
@@ -1595,12 +1579,7 @@ export function App() {
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => openConsoleSection('vault')}
-              className="flex items-center gap-2 pl-2 border-l border-white/10 hover:opacity-90 transition cursor-pointer"
-              title={L('Integrasi GitHub & Keamanan', 'GitHub & Security Settings')}
-            >
+            <div className="flex items-center gap-2 pl-2 border-l border-white/10">
               <img
                 src={currentUser.avatarUrl}
                 alt={currentUser.username}
@@ -1609,7 +1588,7 @@ export function App() {
               <span className="hidden sm:inline text-xs font-medium text-zinc-200">
                 @{currentUser.username}
               </span>
-            </button>
+            </div>
             <button
               type="button"
               onClick={() => void handleLogout()}
