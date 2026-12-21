@@ -183,9 +183,9 @@ export function GatekeeperCenter({
             <button
               type="button"
               onClick={onOpenRepoConnect}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Link2 className="w-3 h-3" />
+              <Link2 className="w-3 h-3 shrink-0" />
               <span>{L('Hubungkan Repo GitHub', 'Connect GitHub Repo')}</span>
             </button>
           )}

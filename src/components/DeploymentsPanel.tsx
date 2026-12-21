@@ -134,10 +134,10 @@ export function DeploymentsPanel({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 relative z-10">
+        <div className="flex flex-wrap items-center gap-2.5 relative z-10 shrink-0">
           {!isLeader && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-zinc-400">
-              <Lock className="w-3.5 h-3.5" />
+            <div className="h-10 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-zinc-400 whitespace-nowrap shrink-0">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
               <span>{L('Khusus Ketua Proyek', 'Leader Only')}</span>
             </div>
           )}
@@ -145,9 +145,9 @@ export function DeploymentsPanel({
             <button
               type="button"
               onClick={() => setConfigOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/12 text-zinc-200 text-xs font-medium transition cursor-pointer"
+              className="h-10 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/12 text-zinc-200 text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-400" />
+              <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
               <span>
                 {configOpen
                   ? L('Sembunyikan Konfigurasi Build', 'Hide Build Config')
@@ -159,12 +159,12 @@ export function DeploymentsPanel({
             type="button"
             disabled={deploying || !isLeader}
             onClick={handleDeployNow}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-sm shadow-xl transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            className="h-10 inline-flex items-center gap-2 px-5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-sm shadow-xl transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
           >
             {deploying ? (
-              <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse shrink-0" />
             ) : (
-              <Rocket className="w-4 h-4" />
+              <Rocket className="w-4 h-4 shrink-0" />
             )}
             <span>{deploying ? L('Memicu...', 'Triggering...') : L('Deploy Sekarang', 'Deploy Now')}</span>
           </button>

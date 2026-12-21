@@ -741,7 +741,7 @@ function HomeOverviewSection({
     <div className="space-y-6">
       {/* Compact Executive Dashboard Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 min-w-0 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-300">
               <GitHubIcon className="w-3 h-3" />
@@ -796,9 +796,9 @@ function HomeOverviewSection({
             type="button"
             disabled={refreshing}
             onClick={() => void handleRefreshTelemetry()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-medium text-zinc-300 hover:text-white transition cursor-pointer disabled:opacity-50"
+            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-medium text-zinc-300 hover:text-white transition cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-3.5 h-3.5 shrink-0" />
             <span>
               {refreshing ? L('Menyinkronkan...', 'Syncing...') : L('Sinkronkan Metrik', 'Sync Metrics')}
             </span>
@@ -806,17 +806,17 @@ function HomeOverviewSection({
           <button
             type="button"
             onClick={() => onNavigateSection('projects')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/12 text-xs font-semibold text-zinc-100 transition cursor-pointer"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/12 text-xs font-semibold text-zinc-100 transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Layers className="w-3.5 h-3.5 text-indigo-400" />
+            <Layers className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
             <span>{L(`Proyek (${workspaces.length})`, `Projects (${workspaces.length})`)}</span>
           </button>
           <button
             type="button"
             onClick={onOpenNewWorkspaceModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold shadow-lg transition cursor-pointer"
+            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold shadow-sm transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>{L('Proyek Baru', 'New Project')}</span>
           </button>
         </div>
@@ -1336,7 +1336,7 @@ function HomeOverviewSection({
               <button
                 type="button"
                 onClick={() => onNavigateSection('repos')}
-                className="text-xs font-medium text-indigo-300 hover:text-indigo-200 transition cursor-pointer shrink-0"
+                className="text-xs font-medium text-indigo-300 hover:text-indigo-200 transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 {L(`Lihat semua (${repos.length}) →`, `View all (${repos.length}) →`)}
               </button>
@@ -1386,7 +1386,7 @@ function HomeOverviewSection({
                       type="button"
                       disabled={importingRepoId === repo.id}
                       onClick={() => void onImportRepo(repo)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/90 hover:bg-indigo-500 text-white text-[11px] font-semibold shrink-0 transition cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/90 hover:bg-indigo-500 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 transition cursor-pointer disabled:opacity-50"
                     >
                       <span>
                         {importingRepoId === repo.id
@@ -1616,8 +1616,8 @@ function ProjectsDirectorySection({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="min-w-0 max-w-xl">
           <h1 className="text-2xl font-bold text-white tracking-tight">
             {L('Workspace Proyek', 'Project Workspaces')}
           </h1>
@@ -1629,31 +1629,31 @@ function ProjectsDirectorySection({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <div className="relative">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="relative w-full sm:w-52">
             <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={L('Filter proyek...', 'Filter projects...')}
-              className="pl-8 pr-3 py-2 rounded-xl bg-zinc-950 border border-white/10 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500 w-52"
+              className="pl-8 pr-3 h-9 rounded-xl bg-zinc-950 border border-white/10 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500 w-full"
             />
           </div>
           <button
             type="button"
             onClick={onOpenNewWorkspaceModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 text-xs font-semibold transition cursor-pointer"
+            className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <UploadCloud className="w-3.5 h-3.5" />
+            <UploadCloud className="w-3.5 h-3.5 shrink-0" />
             <span>{L('Upload Folder Lokal', 'Upload Local Folder')}</span>
           </button>
           <button
             type="button"
             onClick={onOpenNewWorkspaceModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition cursor-pointer"
+            className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold shadow-sm transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>{L('Proyek Baru', 'New Project')}</span>
           </button>
         </div>
@@ -1793,10 +1793,10 @@ function ProjectsDirectorySection({
                   <button
                     type="button"
                     onClick={() => void onEnterProject(ws.id, 'board')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <span>{L('Buka Papan', 'Open Board')}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                   </button>
                 </div>
               </div>
@@ -2052,8 +2052,8 @@ function RepositoriesSection({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="min-w-0 max-w-xl">
           <h1 className="text-2xl font-bold text-white tracking-tight">
             {L('Repository GitHub', 'GitHub Repositories')}
           </h1>
@@ -2065,15 +2065,15 @@ function RepositoriesSection({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl bg-zinc-950 border border-white/10 p-0.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="h-9 inline-flex items-center rounded-xl bg-zinc-950 border border-white/10 p-1 text-[11px] shrink-0">
             {visibilityOptions.map((v) => (
               <button
                 key={v.id}
                 type="button"
                 onClick={() => setVisibilityFilter(v.id)}
-                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                  visibilityFilter === v.id ? 'bg-zinc-800 text-white font-medium' : 'text-zinc-400'
+                className={`h-7 inline-flex items-center px-2.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
+                  visibilityFilter === v.id ? 'bg-zinc-800 text-white font-medium' : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 {v.label}
@@ -2081,23 +2081,23 @@ function RepositoriesSection({
             ))}
           </div>
 
-          <div className="relative">
+          <div className="relative w-full sm:w-48">
             <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={L('Cari repository...', 'Search repositories...')}
-              className="pl-8 pr-3 py-1.5 rounded-xl bg-zinc-950 border border-white/10 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500 w-48"
+              className="pl-8 pr-3 h-9 rounded-xl bg-zinc-950 border border-white/10 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500 w-full"
             />
           </div>
 
           <button
             type="button"
             onClick={onOpenNewWorkspaceModal}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-medium text-emerald-200 cursor-pointer"
+            className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-200 transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <UploadCloud className="w-3.5 h-3.5" />
+            <UploadCloud className="w-3.5 h-3.5 shrink-0" />
             <span>{L('Upload Folder Lokal', 'Upload Local Folder')}</span>
           </button>
 
@@ -2105,9 +2105,9 @@ function RepositoriesSection({
             type="button"
             onClick={() => void onRefreshRepos()}
             disabled={reposLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs text-zinc-200 cursor-pointer disabled:opacity-50"
+            className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-medium text-zinc-200 transition cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-3.5 h-3.5 shrink-0" />
             <span>{reposLoading ? L('Menyinkronkan...', 'Syncing...') : L('Segarkan', 'Refresh')}</span>
           </button>
         </div>
@@ -2129,17 +2129,17 @@ function RepositoriesSection({
             <button
               type="button"
               onClick={onOpenNewWorkspaceModal}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer"
+              className="h-9 inline-flex items-center gap-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
             >
-              <UploadCloud className="w-3.5 h-3.5" />
+              <UploadCloud className="w-3.5 h-3.5 shrink-0" />
               <span>{L('Upload Folder Proyek Lokal (Tanpa GitHub)', 'Upload Local Folder (No GitHub)')}</span>
             </button>
             {capabilities?.githubOAuthConfigured && (
               <a
                 href="/api/auth/github?intent=connect"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-zinc-950 text-xs font-semibold"
+                className="h-9 inline-flex items-center gap-2 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition whitespace-nowrap shrink-0"
               >
-                <GitHubIcon className="w-3.5 h-3.5" />
+                <GitHubIcon className="w-3.5 h-3.5 shrink-0" />
                 <span>{L('Hubungkan Akun GitHub', 'Connect GitHub Account')}</span>
               </a>
             )}
@@ -2153,9 +2153,9 @@ function RepositoriesSection({
           <button
             type="button"
             onClick={onOpenNewWorkspaceModal}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-medium text-emerald-200 cursor-pointer"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-200 transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <UploadCloud className="w-3.5 h-3.5" />
+            <UploadCloud className="w-3.5 h-3.5 shrink-0" />
             <span>{L('Upload Folder Lokal', 'Upload Local Folder')}</span>
           </button>
 
@@ -2208,14 +2208,14 @@ function RepositoriesSection({
                   type="button"
                   disabled={importingRepoId === repo.id}
                   onClick={() => void onImportRepo(repo)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                 >
                   <span>
                     {importingRepoId === repo.id
                       ? L('Membuat...', 'Creating...')
                       : L('Setup Proyek', 'Setup Project')}
                   </span>
-                  <ArrowRight className="w-3 h-3" />
+                  <ArrowRight className="w-3 h-3 shrink-0" />
                 </button>
               </div>
             </div>
@@ -2334,9 +2334,9 @@ function ActivityLogsSection({
           <button
             type="button"
             onClick={onOpenNewWorkspaceModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
+            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>{L('Proyek Baru', 'New Project')}</span>
           </button>
         </div>

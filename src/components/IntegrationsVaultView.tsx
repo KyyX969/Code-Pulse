@@ -224,20 +224,20 @@ export function IntegrationsVaultView({
             <button
               type="button"
               onClick={() => onNavigateSection('repos')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/12 text-xs font-semibold text-zinc-100 transition cursor-pointer"
+              className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/12 text-xs font-semibold text-zinc-100 transition cursor-pointer whitespace-nowrap shrink-0"
             >
-              <FolderGit2 className="w-3.5 h-3.5 text-cyan-400" />
+              <FolderGit2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               <span>{L(`Repo GitHub (${repos.length})`, `GitHub Repos (${repos.length})`)}</span>
             </button>
             <a
               href="https://vercel.com/account/tokens"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition"
+              className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition whitespace-nowrap shrink-0"
             >
-              <KeyRound className="w-3.5 h-3.5" />
+              <KeyRound className="w-3.5 h-3.5 shrink-0" />
               <span>{L('Token Vercel', 'Vercel Tokens')}</span>
-              <ExternalLink className="w-3 h-3" />
+              <ExternalLink className="w-3 h-3 shrink-0" />
             </a>
           </div>
         </div>

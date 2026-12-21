@@ -311,30 +311,30 @@ export function KanbanBoard({
         </div>
 
         {/* View Toggle & New Task */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="inline-flex rounded-xl bg-zinc-950 border border-white/10 p-0.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="h-9 inline-flex items-center rounded-xl bg-zinc-950 border border-white/10 p-1 text-xs shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('board')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-medium transition cursor-pointer ${
+              className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg font-medium transition cursor-pointer whitespace-nowrap ${
                 viewMode === 'board'
                   ? 'bg-zinc-800 text-white shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
+              <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
               <span>{L('Papan', 'Board')}</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-medium transition cursor-pointer ${
+              className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg font-medium transition cursor-pointer whitespace-nowrap ${
                 viewMode === 'list'
                   ? 'bg-zinc-800 text-white shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              <List className="w-3.5 h-3.5" />
+              <List className="w-3.5 h-3.5 shrink-0" />
               <span>{L('Daftar', 'List')}</span>
             </button>
           </div>
@@ -345,9 +345,9 @@ export function KanbanBoard({
               setCreateDefaultStatus('todo');
               setShowCreateModal(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-950/50 transition cursor-pointer"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-950/50 transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>{L('Tugas Baru', 'New Task')}</span>
           </button>
         </div>

@@ -907,8 +907,8 @@ export function LiveMonitorPanel({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-950 border border-white/10">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="h-9 inline-flex items-center gap-1.5 px-2.5 rounded-xl bg-zinc-950 border border-white/10">
             <Gauge className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
             <select
               value={presetId}
@@ -928,7 +928,7 @@ export function LiveMonitorPanel({
             value={selectedTaskCode}
             onChange={(e) => setSelectedTaskCode(e.target.value)}
             disabled={Boolean(localStream)}
-            className="px-3 py-2.5 rounded-xl bg-zinc-950 border border-white/10 text-xs text-zinc-200 focus:outline-none focus:border-cyan-500 disabled:opacity-50"
+            className="h-9 px-3 rounded-xl bg-zinc-950 border border-white/10 text-xs text-zinc-200 focus:outline-none focus:border-cyan-500 disabled:opacity-50"
           >
             <option value="">{L('Tanpa tugas tertaut', 'No linked task')}</option>
             {tasks.map((t) => (
@@ -943,9 +943,9 @@ export function LiveMonitorPanel({
               type="button"
               disabled={starting}
               onClick={handleStartLiveSession}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-sky-500 hover:from-cyan-400 hover:to-sky-400 text-zinc-950 text-xs font-bold shadow-lg shadow-cyan-950/50 transition cursor-pointer disabled:opacity-50"
+              className="h-9 inline-flex items-center gap-2 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-sky-500 hover:from-cyan-400 hover:to-sky-400 text-zinc-950 text-xs font-bold shadow-lg shadow-cyan-950/50 transition cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
             >
-              <Monitor className="w-4 h-4" />
+              <Monitor className="w-4 h-4 shrink-0" />
               <span>
                 {starting
                   ? L('Meminta Layar...', 'Requesting Screen...')
@@ -956,9 +956,9 @@ export function LiveMonitorPanel({
             <button
               type="button"
               onClick={() => void stopBroadcast()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-lg transition cursor-pointer"
+              className="h-9 inline-flex items-center gap-2 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-lg transition cursor-pointer whitespace-nowrap shrink-0"
             >
-              <MonitorOff className="w-4 h-4" />
+              <MonitorOff className="w-4 h-4 shrink-0" />
               <span>{L('Hentikan Berbagi', 'Stop Sharing')}</span>
             </button>
           )}

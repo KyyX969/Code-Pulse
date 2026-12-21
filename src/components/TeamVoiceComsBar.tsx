@@ -196,9 +196,9 @@ export function TeamVoiceComsBar({
                 type="button"
                 disabled={joiningVoice}
                 onClick={() => onJoinVoice('mic')}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold shadow-lg shadow-emerald-950/40 transition cursor-pointer disabled:opacity-50"
+                className="h-9 inline-flex items-center gap-2 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold shadow-lg shadow-emerald-950/40 transition cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
               >
-                <Mic className="w-3.5 h-3.5" />
+                <Mic className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {joiningVoice
                     ? L('Menghubungkan Mic...', 'Connecting Mic...')
@@ -209,13 +209,13 @@ export function TeamVoiceComsBar({
                 type="button"
                 disabled={joiningVoice}
                 onClick={() => onJoinVoice('listen')}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+                className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 text-xs font-medium transition cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                 title={L(
                   'Masuk tanpa mikrofon untuk mendengar suara tim',
                   'Join without a microphone to listen to teammates',
                 )}
               >
-                <Headphones className="w-3.5 h-3.5 text-cyan-400" />
+                <Headphones className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                 <span>{L('Dengar Saja', 'Listen Only')}</span>
               </button>
             </>
