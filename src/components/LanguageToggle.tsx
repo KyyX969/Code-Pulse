@@ -132,7 +132,7 @@ export function LanguageToggle({ compact = false, className = '' }: LanguageTogg
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.97 }}
             transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute right-0 mt-2 w-48 rounded-xl bg-[#0c0e16]/98 border border-white/12 shadow-[0_18px_50px_rgba(0,0,0,0.65)] backdrop-blur-xl p-1.5 z-50"
+            className="absolute right-0 mt-2 w-48 rounded-xl bg-[#0c0e16] border border-white/12 shadow-[0_18px_50px_rgba(0,0,0,0.65)] p-1.5 z-50"
           >
             {LANGUAGE_OPTIONS.map((opt) => {
               const active = opt.code === locale;

@@ -233,12 +233,14 @@ export function OnboardingView({
 
   return (
     <div className="min-h-screen bg-[#06070b] text-zinc-100 flex flex-col justify-between relative overflow-hidden">
-      {/* Ambient Background */}
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute -top-36 left-1/2 -translate-x-1/2 w-[820px] h-[440px] rounded-full bg-indigo-600/14 blur-[145px]" />
-        <div className="absolute bottom-0 right-0 w-[460px] h-[360px] rounded-full bg-cyan-500/8 blur-[140px]" />
-        <div className="bg-cp-grid absolute inset-0 opacity-75" />
-      </div>
+      {/* Ambient Background (GPU-light radial glow) */}
+      <div
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 72% 45% at 50% 0%, rgba(99, 102, 241, 0.14), transparent 72%)',
+        }}
+      />
 
       {/* Top Bar */}
       <header className="relative z-10 max-w-4xl w-full mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">

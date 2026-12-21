@@ -556,6 +556,36 @@ describe('CodePulse Core & API Integration', () => {
         .set('Authorization', `Bearer ${token}`);
       expect(dlRes.status).toBe(200);
       expect(dlRes.body.zipBase64).toBe(sampleZipB64);
+
+      // Consolidated overview & bundle endpoints return workspace state in a single call
+      const bundleRes = await request(app)
+        .get(`/api/workspaces/${wsId}/bundle`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(bundleRes.status).toBe(200);
+      expect(Array.isArray(bundleRes.body.tasks)).toBe(true);
+      expect(Array.isArray(bundleRes.body.events)).toBe(true);
+      expect(Array.isArray(bundleRes.body.deployments)).toBe(true);
+      expect(Array.isArray(bundleRes.body.sessions)).toBe(true);
+
+      const overviewRes = await request(app)
+        .get('/api/workspaces/overview')
+        .set('Authorization', `Bearer ${token}`);
+      expect(overviewRes.status).toBe(200);
+      expect(
+        (overviewRes.body.byProject as Array<{ workspace: { id: string } }>).some(
+          (p) => p.workspace.id === wsId,
+        ),
+      ).toBe(true);
+
+      // Unauthenticated request to workspace bundle is rejected (401)
+      const unauthBundle = await request(app).get(`/api/workspaces/${wsId}/bundle`);
+      expect(unauthBundle.status).toBe(401);
+
+      // Member who leaves the workspace cannot read its bundle (403)
+      const leaveRes = await memberAgent.post(`/api/workspaces/${wsId}/leave`);
+      expect(leaveRes.status).toBe(200);
+      const nonMemberBundle = await memberAgent.get(`/api/workspaces/${wsId}/bundle`);
+      expect(nonMemberBundle.status).toBe(403);
     });
   });
 });

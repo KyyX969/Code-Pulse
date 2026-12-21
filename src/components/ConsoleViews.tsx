@@ -41,6 +41,11 @@ import type {
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import { useLanguage } from '../lib/i18nContext.ts';
+import {
+  readCachedOverview,
+  writeCachedOverview,
+  type CachedOverviewProject,
+} from '../lib/localCache.ts';
 import { FOLDER_STORAGE_PREFIX } from '../lib/localFolderUpload.ts';
 import type { PaletteTab } from './CommandPalette.tsx';
 import { GitHubIcon } from './GitHubIcon.tsx';
@@ -205,19 +210,96 @@ export function ConsoleViewRouter({
   }
 }
 
-interface ProjectTelemetry {
-  workspace: Workspace;
-  tasks: Task[];
-  deployments: Deployment[];
-  events: WebhookEvent[];
-}
-
 interface OverviewTelemetrySnapshot {
   tasks: Task[];
   deployments: Array<Deployment & { workspaceName: string }>;
   events: Array<WebhookEvent & { workspaceName: string }>;
-  byProject: ProjectTelemetry[];
+  byProject: CachedOverviewProject[];
   loaded: boolean;
+}
+
+function buildTelemetrySnapshot(byProject: CachedOverviewProject[]): OverviewTelemetrySnapshot {
+  const tasks = byProject.flatMap((r) => r.tasks);
+  const deployments = byProject
+    .flatMap((r) => r.deployments.map((d) => ({ ...d, workspaceName: r.workspace.name })))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const events = byProject
+    .flatMap((r) => r.events.map((e) => ({ ...e, workspaceName: r.workspace.name })))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  return {
+    tasks,
+    deployments,
+    events,
+    byProject,
+    loaded: true,
+  };
+}
+
+function buildActivityItems(byProject: CachedOverviewProject[]): AggregatedActivityItem[] {
+  const merged = byProject.flatMap(({ workspace: ws, events, deployments }) => {
+    const eventItems: AggregatedActivityItem[] = events.map((ev) => ({
+      id: `ev-${ev.id}`,
+      kind: 'webhook',
+      workspaceId: ws.id,
+      workspaceName: ws.name,
+      branch: ev.branch,
+      eventType: ev.eventType,
+      blocked: ev.blocked,
+      statusTransition: ev.statusTransition,
+      subtitle: `${ev.actorUsername} • ${ev.commitMessage}${ev.matchedTaskCode ? ` (#${ev.matchedTaskCode})` : ''}`,
+      tone: ev.blocked ? 'rose' : ev.eventType === 'gatekeeper_merge' ? 'emerald' : 'indigo',
+      createdAt: ev.createdAt,
+    }));
+
+    const depItems: AggregatedActivityItem[] = deployments.map((dep) => ({
+      id: `dep-${dep.id}`,
+      kind: 'deployment',
+      workspaceId: ws.id,
+      workspaceName: ws.name,
+      branch: dep.branch,
+      deployStatus: dep.status,
+      subtitle: `${dep.triggeredByUsername} • ${dep.commitMessage}`,
+      tone: dep.status === 'READY' ? 'emerald' : dep.status === 'ERROR' ? 'rose' : 'cyan',
+      createdAt: dep.createdAt,
+    }));
+
+    return [...eventItems, ...depItems];
+  });
+
+  return merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+async function fetchOverviewProjectsUnified(
+  workspaces: Workspace[],
+): Promise<CachedOverviewProject[]> {
+  if (workspaces.length === 0) {
+    writeCachedOverview([]);
+    return [];
+  }
+  try {
+    const res = await api.getOverview();
+    writeCachedOverview(res.byProject);
+    return res.byProject;
+  } catch {
+    const fallback = await Promise.all(
+      workspaces.map(async (ws) => {
+        const [taskRes, depRes, evtRes] = await Promise.all([
+          api.listTasks(ws.id).catch(() => ({ tasks: [] as Task[] })),
+          api.listDeployments(ws.id).catch(() => ({ deployments: [] as Deployment[] })),
+          api.listWebhookEvents(ws.id).catch(() => ({ events: [] as WebhookEvent[] })),
+        ]);
+        return {
+          workspace: ws,
+          tasks: taskRes.tasks,
+          deployments: depRes.deployments,
+          events: evtRes.events,
+        };
+      }),
+    );
+    writeCachedOverview(fallback);
+    return fallback;
+  }
 }
 
 function getLocalDateKey(isoOrDate: string | Date): string {
@@ -253,54 +335,26 @@ function HomeOverviewSection({
   onOpenNewWorkspaceModal: () => void;
 }) {
   const { L, locale } = useLanguage();
-  const [telemetry, setTelemetry] = useState<OverviewTelemetrySnapshot>({
-    tasks: [],
-    deployments: [],
-    events: [],
-    byProject: [],
-    loaded: false,
+  const [telemetry, setTelemetry] = useState<OverviewTelemetrySnapshot>(() => {
+    const cached = readCachedOverview();
+    if (cached && cached.byProject.length > 0) {
+      return buildTelemetrySnapshot(cached.byProject);
+    }
+    return {
+      tasks: [],
+      deployments: [],
+      events: [],
+      byProject: [],
+      loaded: workspaces.length === 0,
+    };
   });
   const [refreshing, setRefreshing] = useState(false);
   const [donutMode, setDonutMode] = useState<'repos' | 'tasks' | 'deploys' | null>(null);
   const [quickRepoFilter, setQuickRepoFilter] = useState('');
 
   const fetchAllTelemetry = useCallback(async (): Promise<OverviewTelemetrySnapshot> => {
-    if (workspaces.length === 0) {
-      return { tasks: [], deployments: [], events: [], byProject: [], loaded: true };
-    }
-    const results = await Promise.all(
-      workspaces.map(async (ws) => {
-        const [taskRes, depRes, evtRes] = await Promise.all([
-          api.listTasks(ws.id).catch(() => ({ tasks: [] as Task[] })),
-          api.listDeployments(ws.id).catch(() => ({ deployments: [] as Deployment[] })),
-          api.listWebhookEvents(ws.id).catch(() => ({ events: [] as WebhookEvent[] })),
-        ]);
-        return {
-          workspace: ws,
-          tasks: taskRes.tasks,
-          deployments: depRes.deployments,
-          events: evtRes.events,
-        };
-      }),
-    );
-
-    const tasks = results.flatMap((r) => r.tasks);
-    const deployments = results
-      .flatMap((r) =>
-        r.deployments.map((d) => ({ ...d, workspaceName: r.workspace.name })),
-      )
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    const events = results
-      .flatMap((r) => r.events.map((e) => ({ ...e, workspaceName: r.workspace.name })))
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-    return {
-      tasks,
-      deployments,
-      events,
-      byProject: results,
-      loaded: true,
-    };
+    const byProject = await fetchOverviewProjectsUnified(workspaces);
+    return buildTelemetrySnapshot(byProject);
   }, [workspaces]);
 
   useEffect(() => {
@@ -1753,7 +1807,7 @@ function ProjectsDirectorySection({
 
       {/* Edit Project Modal */}
       {editingWs && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveEdit}
             className="w-full max-w-md rounded-2xl bg-[#10121a] border border-white/12 p-6 space-y-4 shadow-2xl"
@@ -1824,7 +1878,7 @@ function ProjectsDirectorySection({
 
       {/* Delete Project Confirmation Modal */}
       {deletingWs && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-[#10121a] border border-rose-500/30 p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-rose-300 flex items-center gap-2">
@@ -1894,7 +1948,7 @@ function ProjectsDirectorySection({
 
       {/* Leave Project Confirmation Modal */}
       {leavingWs && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-[#10121a] border border-amber-500/30 p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-amber-300 flex items-center gap-2">
@@ -2197,60 +2251,27 @@ function ActivityLogsSection({
   onOpenNewWorkspaceModal: () => void;
 }) {
   const { L } = useLanguage();
-  const [items, setItems] = useState<AggregatedActivityItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [items, setItems] = useState<AggregatedActivityItem[]>(() => {
+    const cached = readCachedOverview();
+    return cached ? buildActivityItems(cached.byProject) : [];
+  });
+  const [loading, setLoading] = useState(() => {
+    if (workspaces.length === 0) return false;
+    return !readCachedOverview();
+  });
 
   useEffect(() => {
     let cancelled = false;
     async function loadAllActivity() {
       if (workspaces.length === 0) {
         setItems([]);
+        setLoading(false);
         return;
       }
-      setLoading(true);
       try {
-        const results = await Promise.all(
-          workspaces.map(async (ws) => {
-            const [evRes, depRes] = await Promise.all([
-              api.listWebhookEvents(ws.id).catch(() => ({ events: [] as WebhookEvent[] })),
-              api.listDeployments(ws.id).catch(() => ({ deployments: [] as Deployment[] })),
-            ]);
-
-            const eventItems: AggregatedActivityItem[] = evRes.events.map((ev) => ({
-              id: `ev-${ev.id}`,
-              kind: 'webhook',
-              workspaceId: ws.id,
-              workspaceName: ws.name,
-              branch: ev.branch,
-              eventType: ev.eventType,
-              blocked: ev.blocked,
-              statusTransition: ev.statusTransition,
-              subtitle: `${ev.actorUsername} • ${ev.commitMessage}${ev.matchedTaskCode ? ` (#${ev.matchedTaskCode})` : ''}`,
-              tone: ev.blocked ? 'rose' : ev.eventType === 'gatekeeper_merge' ? 'emerald' : 'indigo',
-              createdAt: ev.createdAt,
-            }));
-
-            const depItems: AggregatedActivityItem[] = depRes.deployments.map((dep) => ({
-              id: `dep-${dep.id}`,
-              kind: 'deployment',
-              workspaceId: ws.id,
-              workspaceName: ws.name,
-              branch: dep.branch,
-              deployStatus: dep.status,
-              subtitle: `${dep.triggeredByUsername} • ${dep.commitMessage}`,
-              tone: dep.status === 'READY' ? 'emerald' : dep.status === 'ERROR' ? 'rose' : 'cyan',
-              createdAt: dep.createdAt,
-            }));
-
-            return [...eventItems, ...depItems];
-          }),
-        );
-
+        const byProject = await fetchOverviewProjectsUnified(workspaces);
         if (!cancelled) {
-          const merged = results
-            .flat()
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-          setItems(merged);
+          setItems(buildActivityItems(byProject));
         }
       } finally {
         if (!cancelled) setLoading(false);

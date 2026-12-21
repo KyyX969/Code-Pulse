@@ -151,6 +151,24 @@ export const api = {
   // F-02 Workspaces & Integrations
   listWorkspaces: () => request<{ workspaces: Workspace[] }>('/api/workspaces'),
 
+  getOverview: () =>
+    request<{
+      byProject: Array<{
+        workspace: Workspace;
+        tasks: Task[];
+        deployments: Deployment[];
+        events: WebhookEvent[];
+      }>;
+    }>('/api/workspaces/overview'),
+
+  getWorkspaceBundle: (workspaceId: string) =>
+    request<{
+      tasks: Task[];
+      events: WebhookEvent[];
+      deployments: Deployment[];
+      sessions: LiveSession[];
+    }>(`/api/workspaces/${workspaceId}/bundle`),
+
   createWorkspace: (payload: { name: string; description?: string }) =>
     request<{ workspace: Workspace }>('/api/workspaces', {
       method: 'POST',

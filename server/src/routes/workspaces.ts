@@ -101,6 +101,57 @@ workspacesRouter.get('/integrations/vercel-projects', requireAuth, async (req, r
   }
 });
 
+workspacesRouter.get('/overview', requireAuth, async (req, res) => {
+  const store = await getStore();
+  const workspaces = await store.listWorkspaces();
+  const userId = req.currentUser!.id;
+  const visible = workspaces.filter(
+    (ws) => ws.ownerId === userId || ws.members.some((m) => m.userId === userId),
+  );
+
+  const byProject = await Promise.all(
+    visible.map(async (ws) => {
+      const [tasks, deployments, events] = await Promise.all([
+        store.listTasks(ws.id),
+        store.listDeployments(ws.id),
+        store.listWebhookEvents(ws.id),
+      ]);
+      return {
+        workspace: toPublicWorkspace(ws),
+        tasks,
+        deployments,
+        events,
+      };
+    }),
+  );
+
+  res.json({ byProject });
+});
+
+workspacesRouter.get('/:id/bundle', requireAuth, async (req, res) => {
+  const workspaceId = String(req.params.id);
+  const store = await getStore();
+  const ws = await store.getWorkspaceById(workspaceId);
+  if (!ws) {
+    res.status(404).json({ error: 'Workspace not found' });
+    return;
+  }
+  const userId = req.currentUser!.id;
+  const isMember = ws.ownerId === userId || ws.members.some((m) => m.userId === userId);
+  if (!isMember) {
+    res.status(403).json({ error: 'Not a member of this workspace' });
+    return;
+  }
+
+  const [tasks, events, deployments, sessions] = await Promise.all([
+    store.listTasks(workspaceId),
+    store.listWebhookEvents(workspaceId),
+    store.listDeployments(workspaceId),
+    store.listLiveSessions(workspaceId),
+  ]);
+  res.json({ tasks, events, deployments, sessions });
+});
+
 workspacesRouter.get('/:id', requireAuth, async (req, res) => {
   const store = await getStore();
   const ws = await store.getWorkspaceById(String(req.params.id));

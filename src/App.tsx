@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -47,37 +46,32 @@ import type {
 } from '../shared/types.ts';
 import { type AuthNotice, AuthPage } from './components/AuthPage.tsx';
 import { CodePulseLogo } from './components/CodePulseLogo.tsx';
-import { CommandPalette, type PaletteTab } from './components/CommandPalette.tsx';
-import { type ConsoleSection, ConsoleViewRouter } from './components/ConsoleViews.tsx';
-import { DeploymentsPanel } from './components/DeploymentsPanel.tsx';
-import { GatekeeperCenter } from './components/GatekeeperCenter.tsx';
-import { KanbanBoard } from './components/KanbanBoard.tsx';
+import type { PaletteTab } from './components/CommandPalette.tsx';
+import type { ConsoleSection } from './components/ConsoleViews.tsx';
 import { LanguageToggle } from './components/LanguageToggle.tsx';
 import {
   LocalFolderPickerBox,
   type SelectedLocalFolder,
 } from './components/LocalFolderPickerBox.tsx';
-import { LiveMonitorPanel } from './components/LiveMonitorPanel.tsx';
 import { CodePulseSplashLoader, WorkspaceViewSkeleton } from './components/LoadingUI.tsx';
-import { OnboardingView } from './components/OnboardingView.tsx';
 import { OtaUpdateBanner } from './components/OtaUpdateBanner.tsx';
-import {
-  ProjectManageView,
-  type ProjectManageSubTab,
-} from './components/ProjectManageView.tsx';
-import { TaskDiffModal } from './components/TaskDiffModal.tsx';
-import { TeamPreviewPanel } from './components/preview/TeamPreviewPanel.tsx';
-import { ZeroGitSyncPanel } from './components/sync/ZeroGitSyncPanel.tsx';
+import type { ProjectManageSubTab } from './components/ProjectManageView.tsx';
 import { useAutoOtaUpdate } from './hooks/useAutoOtaUpdate.ts';
 import { useTauriEvents } from './hooks/useTauriEvents.ts';
-import { api } from './lib/api.ts';
+import { api, getStoredSessionToken } from './lib/api.ts';
 import { readStoredLocale, useLanguage } from './lib/i18nContext.ts';
+import {
+  clearAllLocalCaches,
+  readCachedSession,
+  readCachedWorkspaceBundle,
+  writeCachedSession,
+  writeCachedWorkspaceBundle,
+} from './lib/localCache.ts';
 import {
   FOLDER_STORAGE_PREFIX,
   pushZeroGitSnapshotWithChunking,
   readSelectedLocalPayloads,
 } from './lib/localFolderUpload.ts';
-import { EASE_OUT_EXPO } from './lib/motion.ts';
 import { realtimeClient } from './lib/realtime.ts';
 import {
   isTauriRuntime,
@@ -85,6 +79,44 @@ import {
   quitDesktopApp,
   toggleWindowFullscreen,
 } from './lib/tauriBridge.ts';
+
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette.tsx').then((m) => ({ default: m.CommandPalette })),
+);
+const ConsoleViewRouter = lazy(() =>
+  import('./components/ConsoleViews.tsx').then((m) => ({ default: m.ConsoleViewRouter })),
+);
+const DeploymentsPanel = lazy(() =>
+  import('./components/DeploymentsPanel.tsx').then((m) => ({ default: m.DeploymentsPanel })),
+);
+const GatekeeperCenter = lazy(() =>
+  import('./components/GatekeeperCenter.tsx').then((m) => ({ default: m.GatekeeperCenter })),
+);
+const KanbanBoard = lazy(() =>
+  import('./components/KanbanBoard.tsx').then((m) => ({ default: m.KanbanBoard })),
+);
+const LiveMonitorPanel = lazy(() =>
+  import('./components/LiveMonitorPanel.tsx').then((m) => ({ default: m.LiveMonitorPanel })),
+);
+const OnboardingView = lazy(() =>
+  import('./components/OnboardingView.tsx').then((m) => ({ default: m.OnboardingView })),
+);
+const ProjectManageView = lazy(() =>
+  import('./components/ProjectManageView.tsx').then((m) => ({ default: m.ProjectManageView })),
+);
+const TaskDiffModal = lazy(() =>
+  import('./components/TaskDiffModal.tsx').then((m) => ({ default: m.TaskDiffModal })),
+);
+const TeamPreviewPanel = lazy(() =>
+  import('./components/preview/TeamPreviewPanel.tsx').then((m) => ({
+    default: m.TeamPreviewPanel,
+  })),
+);
+const ZeroGitSyncPanel = lazy(() =>
+  import('./components/sync/ZeroGitSyncPanel.tsx').then((m) => ({
+    default: m.ZeroGitSyncPanel,
+  })),
+);
 
 interface ToastItem {
   id: string;
@@ -203,12 +235,31 @@ function readInitialInviteCode(): string {
 
 export function App() {
   const { L, locale } = useLanguage();
+  const isDesktop = isTauriRuntime();
   const [initialRoute] = useState(() => readInitialAuthRoute());
   const [pendingInviteCode, setPendingInviteCode] = useState<string>(() => readInitialInviteCode());
-  const [booting, setBooting] = useState(true);
-  const [currentUser, setCurrentUser] = useState<PublicUser | null>(null);
-  const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
-  const isDesktop = isTauriRuntime();
+  const [initialCache] = useState(() => {
+    const cached = readCachedSession();
+    if (!cached) return null;
+    if (isTauriRuntime() && !getStoredSessionToken()) return null;
+    return cached;
+  });
+  const [initialWsBundle] = useState(() =>
+    initialCache?.activeWorkspaceId
+      ? readCachedWorkspaceBundle(initialCache.activeWorkspaceId)
+      : null,
+  );
+  const [booting, setBooting] = useState(() => {
+    if (initialCache) return false;
+    if (isTauriRuntime() && !getStoredSessionToken()) return false;
+    return true;
+  });
+  const [currentUser, setCurrentUser] = useState<PublicUser | null>(
+    () => initialCache?.user ?? null,
+  );
+  const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(
+    () => initialCache?.capabilities ?? null,
+  );
   const [authRoute, setAuthRoute] = useState<'login' | 'register'>(() => initialRoute.route);
   const [authNoticeDesc, setAuthNoticeDesc] = useState<AuthNoticeDescriptor | null>(
     initialRoute.notice,
@@ -254,14 +305,24 @@ export function App() {
     };
   })();
 
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>(() => initialCache?.workspaces ?? []);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(
+    () => initialCache?.activeWorkspaceId ?? null,
+  );
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [webhookEvents, setWebhookEvents] = useState<WebhookEvent[]>([]);
-  const [deployments, setDeployments] = useState<Deployment[]>([]);
-  const [liveSessions, setLiveSessions] = useState<LiveSession[]>([]);
-  const [incomingInvitations, setIncomingInvitations] = useState<WorkspaceInvitation[]>([]);
+  const [tasks, setTasks] = useState<Task[]>(() => initialWsBundle?.tasks ?? []);
+  const [webhookEvents, setWebhookEvents] = useState<WebhookEvent[]>(
+    () => initialWsBundle?.events ?? [],
+  );
+  const [deployments, setDeployments] = useState<Deployment[]>(
+    () => initialWsBundle?.deployments ?? [],
+  );
+  const [liveSessions, setLiveSessions] = useState<LiveSession[]>(
+    () => initialWsBundle?.sessions ?? [],
+  );
+  const [incomingInvitations, setIncomingInvitations] = useState<WorkspaceInvitation[]>(
+    () => initialCache?.invitations ?? [],
+  );
 
   const [navScope, setNavScope] = useState<'console' | 'project'>('console');
   const [consoleSection, setConsoleSection] = useState<ConsoleSection>(() =>
@@ -310,125 +371,165 @@ export function App() {
   }, [L]);
 
   const loadWorkspaceData = useCallback(async (workspaceId: string) => {
-    const [taskRes, eventRes, deployRes, sessionRes] = await Promise.all([
-      api.listTasks(workspaceId),
-      api.listWebhookEvents(workspaceId),
-      api.listDeployments(workspaceId),
-      api.listLiveSessions(workspaceId),
-    ]);
-    setTasks(taskRes.tasks);
-    setWebhookEvents(eventRes.events);
-    setDeployments(deployRes.deployments);
-    setLiveSessions(sessionRes.sessions);
+    try {
+      const bundle = await api.getWorkspaceBundle(workspaceId);
+      setTasks(bundle.tasks);
+      setWebhookEvents(bundle.events);
+      setDeployments(bundle.deployments);
+      setLiveSessions(bundle.sessions);
+      writeCachedWorkspaceBundle(workspaceId, bundle);
+    } catch {
+      const [taskRes, eventRes, deployRes, sessionRes] = await Promise.all([
+        api.listTasks(workspaceId),
+        api.listWebhookEvents(workspaceId),
+        api.listDeployments(workspaceId),
+        api.listLiveSessions(workspaceId),
+      ]);
+      const bundle = {
+        tasks: taskRes.tasks,
+        events: eventRes.events,
+        deployments: deployRes.deployments,
+        sessions: sessionRes.sessions,
+      };
+      setTasks(bundle.tasks);
+      setWebhookEvents(bundle.events);
+      setDeployments(bundle.deployments);
+      setLiveSessions(bundle.sessions);
+      writeCachedWorkspaceBundle(workspaceId, bundle);
+    }
   }, []);
 
-  const loadInvitations = useCallback(async () => {
+  const loadInvitations = useCallback(async (): Promise<WorkspaceInvitation[]> => {
     try {
       const res = await api.listMyInvitations();
       setIncomingInvitations(res.incoming);
+      return res.incoming;
     } catch {
-      // ignore initial invitation fetch failure
+      return [];
     }
   }, []);
 
-  const loadAuthenticatedState = useCallback(async () => {
-    const [{ workspaces: wsList }] = await Promise.all([
-      api.listWorkspaces(),
-      loadInvitations(),
-    ]);
-    setWorkspaces(wsList);
-    if (wsList.length > 0) {
+  const loadAuthenticatedState = useCallback(
+    async (userOverride?: PublicUser | null, capsOverride?: SystemCapabilities | null) => {
+      const [{ workspaces: wsList }, invitations] = await Promise.all([
+        api.listWorkspaces(),
+        loadInvitations(),
+      ]);
+      setWorkspaces(wsList);
       const targetId =
-        activeWorkspaceId && wsList.some((w) => w.id === activeWorkspaceId)
-          ? activeWorkspaceId
-          : wsList[0].id;
-      setActiveWorkspaceId(targetId);
-      await loadWorkspaceData(targetId);
-    }
-  }, [activeWorkspaceId, loadInvitations, loadWorkspaceData]);
+        wsList.length > 0
+          ? activeWorkspaceId && wsList.some((w) => w.id === activeWorkspaceId)
+            ? activeWorkspaceId
+            : wsList[0].id
+          : null;
+
+      if (targetId) {
+        setActiveWorkspaceId(targetId);
+      }
+
+      const resolvedUser = userOverride ?? currentUser;
+      if (resolvedUser) {
+        writeCachedSession({
+          user: resolvedUser,
+          capabilities: capsOverride ?? capabilities,
+          workspaces: wsList,
+          activeWorkspaceId: targetId,
+          invitations,
+        });
+      }
+
+      if (targetId) {
+        await loadWorkspaceData(targetId);
+      }
+    },
+    [activeWorkspaceId, capabilities, currentUser, loadInvitations, loadWorkspaceData],
+  );
 
   useEffect(() => {
     let cancelled = false;
     async function boot() {
-      const startedAt = Date.now();
       try {
         let me: Awaited<ReturnType<typeof api.getMe>> | null = null;
-        for (let attempt = 0; attempt < 3; attempt++) {
+        for (let attempt = 0; attempt < 2; attempt++) {
           try {
             me = await api.getMe();
             break;
           } catch {
-            if (cancelled || attempt === 2) break;
-            await new Promise((resolve) => setTimeout(resolve, 500));
+            if (cancelled || attempt === 1) break;
+            await new Promise((resolve) => setTimeout(resolve, 250));
           }
         }
         if (cancelled || !me) return;
         setCapabilities(me.capabilities);
         setCurrentUser(me.user);
-        if (me.user) {
-          const params = new URLSearchParams(window.location.search);
-          const githubStatus = params.get('github');
-          const connectError = params.get('github_connect_error');
-          const ghUserParam = params.get('gh_user')?.trim();
-          const wantOnboarding = params.get('onboarding') === '1';
-
-          if (githubStatus || connectError || wantOnboarding) {
-            window.history.replaceState({}, '', '/');
-          }
-
-          if (wantOnboarding) {
-            setShowOnboarding(true);
-          }
-
-          const bootLocale = readStoredLocale();
-          const tBoot = (idText: string, enText: string) => (bootLocale === 'en' ? enText : idText);
-
-          if (connectError === 'already_linked') {
-            pushToast(
-              'error',
-              ghUserParam
-                ? tBoot(
-                    `Akun GitHub @${ghUserParam} sudah terhubung ke pengguna CodePulse lain.`,
-                    `GitHub account @${ghUserParam} is already linked to another CodePulse user.`,
-                  )
-                : tBoot(
-                    'Akun GitHub tersebut sudah terhubung ke pengguna CodePulse lain.',
-                    'That GitHub account is already linked to another CodePulse user.',
-                  ),
-            );
-          } else if (githubStatus === 'signed_in') {
-            pushToast(
-              'success',
-              tBoot(
-                `Selamat datang kembali, ${me.user.displayName}!`,
-                `Welcome back, ${me.user.displayName}!`,
-              ),
-            );
-          } else if (githubStatus === 'registered') {
-            pushToast(
-              'success',
-              tBoot(
-                'Akun berhasil dibuat dengan GitHub! Selesaikan pengaturan singkat Anda.',
-                'Account created with GitHub! Complete your quick setup.',
-              ),
-            );
-          } else if (githubStatus === 'connected') {
-            pushToast(
-              'success',
-              tBoot('GitHub OAuth berhasil terhubung!', 'GitHub OAuth connected cleanly!'),
-            );
-          }
-
-          await loadAuthenticatedState();
+        if (!me.user) {
+          clearAllLocalCaches();
+          setWorkspaces([]);
+          setTasks([]);
+          setWebhookEvents([]);
+          setDeployments([]);
+          setLiveSessions([]);
+          setIncomingInvitations([]);
+          return;
         }
+
+        const params = new URLSearchParams(window.location.search);
+        const githubStatus = params.get('github');
+        const connectError = params.get('github_connect_error');
+        const ghUserParam = params.get('gh_user')?.trim();
+        const wantOnboarding = params.get('onboarding') === '1';
+
+        if (githubStatus || connectError || wantOnboarding) {
+          window.history.replaceState({}, '', '/');
+        }
+
+        if (wantOnboarding) {
+          setShowOnboarding(true);
+        }
+
+        const bootLocale = readStoredLocale();
+        const tBoot = (idText: string, enText: string) => (bootLocale === 'en' ? enText : idText);
+
+        if (connectError === 'already_linked') {
+          pushToast(
+            'error',
+            ghUserParam
+              ? tBoot(
+                  `Akun GitHub @${ghUserParam} sudah terhubung ke pengguna CodePulse lain.`,
+                  `GitHub account @${ghUserParam} is already linked to another CodePulse user.`,
+                )
+              : tBoot(
+                  'Akun GitHub tersebut sudah terhubung ke pengguna CodePulse lain.',
+                  'That GitHub account is already linked to another CodePulse user.',
+                ),
+          );
+        } else if (githubStatus === 'signed_in') {
+          pushToast(
+            'success',
+            tBoot(
+              `Selamat datang kembali, ${me.user.displayName}!`,
+              `Welcome back, ${me.user.displayName}!`,
+            ),
+          );
+        } else if (githubStatus === 'registered') {
+          pushToast(
+            'success',
+            tBoot(
+              'Akun berhasil dibuat dengan GitHub! Selesaikan pengaturan singkat Anda.',
+              'Account created with GitHub! Complete your quick setup.',
+            ),
+          );
+        } else if (githubStatus === 'connected') {
+          pushToast(
+            'success',
+            tBoot('GitHub OAuth berhasil terhubung!', 'GitHub OAuth connected cleanly!'),
+          );
+        }
+
+        await loadAuthenticatedState(me.user, me.capabilities);
       } catch {
-        // Unauthenticated or server booting
+        // Unauthenticated or offline; keep SWR cache if available
       } finally {
-        const elapsed = Date.now() - startedAt;
-        const minSplashMs = 520;
-        if (elapsed < minSplashMs) {
-          await new Promise((resolve) => setTimeout(resolve, minSplashMs - elapsed));
-        }
         if (!cancelled) setBooting(false);
       }
     }
@@ -542,7 +643,16 @@ export function App() {
     setSelectedTask(null);
     setNavScope('project');
     setMobileMenuOpen(false);
-    setWorkspaceLoading(true);
+    const cached = readCachedWorkspaceBundle(id);
+    if (cached) {
+      setTasks(cached.tasks);
+      setWebhookEvents(cached.events);
+      setDeployments(cached.deployments);
+      setLiveSessions(cached.sessions);
+      setWorkspaceLoading(false);
+    } else {
+      setWorkspaceLoading(true);
+    }
     try {
       await loadWorkspaceData(id);
     } finally {
@@ -557,7 +667,16 @@ export function App() {
     if (workspaceId !== activeWorkspaceId) {
       setActiveWorkspaceId(workspaceId);
       setSelectedTask(null);
-      setWorkspaceLoading(true);
+      const cached = readCachedWorkspaceBundle(workspaceId);
+      if (cached) {
+        setTasks(cached.tasks);
+        setWebhookEvents(cached.events);
+        setDeployments(cached.deployments);
+        setLiveSessions(cached.sessions);
+        setWorkspaceLoading(false);
+      } else {
+        setWorkspaceLoading(true);
+      }
       try {
         await loadWorkspaceData(workspaceId);
       } finally {
@@ -678,6 +797,7 @@ export function App() {
 
   async function handleLogout() {
     await api.logout();
+    clearAllLocalCaches();
     realtimeClient.disconnect();
     setShowOnboarding(false);
     setNavScope('console');
@@ -724,41 +844,34 @@ export function App() {
 
   const toastOverlay = (
     <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
-      <AnimatePresence initial={false}>
-        {toasts.map((toast) => (
-          <motion.div
-            key={toast.id}
-            layout
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, x: 24, scale: 0.95 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className={`pointer-events-auto flex items-start gap-2.5 p-3.5 rounded-xl border shadow-2xl text-xs backdrop-blur-md ${
-              toast.type === 'success'
-                ? 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100'
-                : toast.type === 'error'
-                  ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
-                  : 'bg-[#12141e]/95 border-white/15 text-zinc-100'
-            }`}
+      {toasts.map((toast) => (
+        <div
+          key={toast.id}
+          className={`pointer-events-auto flex items-start gap-2.5 p-3.5 rounded-xl border shadow-2xl text-xs ${
+            toast.type === 'success'
+              ? 'bg-[#082219] border-emerald-500/40 text-emerald-100'
+              : toast.type === 'error'
+                ? 'bg-[#260b14] border-rose-500/40 text-rose-100'
+                : 'bg-[#12141e] border-white/15 text-zinc-100'
+          }`}
+        >
+          {toast.type === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          ) : toast.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+          ) : (
+            <Activity className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+          )}
+          <span className="leading-snug flex-1">{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
+            className="text-zinc-400 hover:text-white cursor-pointer"
           >
-            {toast.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-            ) : toast.type === 'error' ? (
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-            ) : (
-              <Activity className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
-            )}
-            <span className="leading-snug flex-1">{toast.message}</span>
-            <button
-              type="button"
-              onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
-              className="text-zinc-400 hover:text-white cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </motion.div>
-        ))}
-      </AnimatePresence>
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ))}
     </div>
   );
 
@@ -787,7 +900,7 @@ export function App() {
             if (window.location.pathname !== '/') {
               window.history.replaceState({}, '', '/');
             }
-            void loadAuthenticatedState();
+            void loadAuthenticatedState(user, capabilities);
           }}
         />
         <OtaUpdateBanner ota={ota} />
@@ -798,39 +911,41 @@ export function App() {
   if (showOnboarding) {
     return (
       <>
-        <OnboardingView
-          currentUser={currentUser}
-          capabilities={capabilities}
-          repos={repos}
-          reposLoading={reposLoading}
-          pendingInviteCode={pendingInviteCode}
-          onUserUpdated={setCurrentUser}
-          onImportRepo={async (repo) => {
-            const ok = await handleImportRepo(repo);
-            if (ok) setShowOnboarding(false);
-          }}
-          onWorkspaceCreated={(ws, uploadedFilesCount = 0) => {
-            setWorkspaces((prev) => [...prev, ws]);
-            setActiveWorkspaceId(ws.id);
-            setTasks([]);
-            setWebhookEvents([]);
-            setDeployments([]);
-            setLiveSessions([]);
-            setActiveTab(uploadedFilesCount > 0 ? 'sync' : 'board');
-            setNavScope('project');
-            setShowOnboarding(false);
-          }}
-          onInviteAccepted={(ws) => {
-            setShowOnboarding(false);
-            void handleWorkspaceJoined(ws);
-          }}
-          onFinishToConsole={() => {
-            setShowOnboarding(false);
-            setNavScope('console');
-            setConsoleSection(pendingInviteCode ? 'invitations' : 'home');
-          }}
-          onToast={pushToast}
-        />
+        <Suspense fallback={<CodePulseSplashLoader />}>
+          <OnboardingView
+            currentUser={currentUser}
+            capabilities={capabilities}
+            repos={repos}
+            reposLoading={reposLoading}
+            pendingInviteCode={pendingInviteCode}
+            onUserUpdated={setCurrentUser}
+            onImportRepo={async (repo) => {
+              const ok = await handleImportRepo(repo);
+              if (ok) setShowOnboarding(false);
+            }}
+            onWorkspaceCreated={(ws, uploadedFilesCount = 0) => {
+              setWorkspaces((prev) => [...prev, ws]);
+              setActiveWorkspaceId(ws.id);
+              setTasks([]);
+              setWebhookEvents([]);
+              setDeployments([]);
+              setLiveSessions([]);
+              setActiveTab(uploadedFilesCount > 0 ? 'sync' : 'board');
+              setNavScope('project');
+              setShowOnboarding(false);
+            }}
+            onInviteAccepted={(ws) => {
+              setShowOnboarding(false);
+              void handleWorkspaceJoined(ws);
+            }}
+            onFinishToConsole={() => {
+              setShowOnboarding(false);
+              setNavScope('console');
+              setConsoleSection(pendingInviteCode ? 'invitations' : 'home');
+            }}
+            onToast={pushToast}
+          />
+        </Suspense>
         <OtaUpdateBanner ota={ota} />
         {toastOverlay}
       </>
@@ -1236,7 +1351,7 @@ export function App() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/80"
             onClick={() => setMobileMenuOpen(false)}
           />
           <div className="relative w-72 max-w-[85vw] h-full z-10">{sidebarContent}</div>
@@ -1246,7 +1361,7 @@ export function App() {
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Slim Top Command Header */}
-        <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b border-white/8 bg-[#07080c]/85 backdrop-blur-md flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b border-white/8 bg-[#07080c]/95 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1379,50 +1494,37 @@ export function App() {
 
         {/* Unified Dynamic Canvas */}
         <main className="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-6">
-          <AnimatePresence mode="wait" initial={false}>
+          <Suspense fallback={<WorkspaceViewSkeleton tab={activeTab} />}>
             {navScope === 'console' ? (
-              <motion.div
-                key={`console-${consoleSection}`}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
-              >
-                <ConsoleViewRouter
-                  section={consoleSection}
-                  currentUser={currentUser}
-                  workspaces={workspaces}
-                  capabilities={capabilities}
-                  repos={repos}
-                  reposLoading={reposLoading}
-                  reposError={reposError}
-                  incomingInvitations={incomingInvitations}
-                  pendingInviteCode={pendingInviteCode}
-                  onRefreshRepos={loadGitHubRepos}
-                  onRefreshInvitations={loadInvitations}
-                  onWorkspaceJoined={handleWorkspaceJoined}
-                  onImportRepo={async (repo) => {
-                    await handleImportRepo(repo);
-                  }}
-                  importingRepoId={importingRepoId}
-                  onNavigateSection={openConsoleSection}
-                  onEnterProject={handleEnterProject}
-                  onOpenNewWorkspaceModal={() => setShowNewWorkspace(true)}
-                  onWorkspaceUpdated={handleWorkspaceUpdated}
-                  onWorkspaceDeleted={handleWorkspaceDeleted}
-                  onUserUpdated={setCurrentUser}
-                  onToast={pushToast}
-                />
-              </motion.div>
+              <ConsoleViewRouter
+                section={consoleSection}
+                currentUser={currentUser}
+                workspaces={workspaces}
+                capabilities={capabilities}
+                repos={repos}
+                reposLoading={reposLoading}
+                reposError={reposError}
+                incomingInvitations={incomingInvitations}
+                pendingInviteCode={pendingInviteCode}
+                onRefreshRepos={loadGitHubRepos}
+                onRefreshInvitations={async () => {
+                  await loadInvitations();
+                }}
+                onWorkspaceJoined={handleWorkspaceJoined}
+                onImportRepo={async (repo) => {
+                  await handleImportRepo(repo);
+                }}
+                importingRepoId={importingRepoId}
+                onNavigateSection={openConsoleSection}
+                onEnterProject={handleEnterProject}
+                onOpenNewWorkspaceModal={() => setShowNewWorkspace(true)}
+                onWorkspaceUpdated={handleWorkspaceUpdated}
+                onWorkspaceDeleted={handleWorkspaceDeleted}
+                onUserUpdated={setCurrentUser}
+                onToast={pushToast}
+              />
             ) : !activeWorkspace ? (
-              <motion.div
-                key="no-project"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
-                className="cp-panel p-12 rounded-2xl text-center space-y-4 max-w-xl mx-auto mt-8"
-              >
+              <div className="cp-panel p-12 rounded-2xl text-center space-y-4 max-w-xl mx-auto mt-8">
                 <h2 className="text-xl font-semibold text-white">
                   {L('Belum ada proyek yang dipilih', 'No project selected')}
                 </h2>
@@ -1449,19 +1551,11 @@ export function App() {
                   <Plus className="w-4 h-4" />
                   <span>{L('Buat Proyek Pertama', 'Create First Project')}</span>
                 </button>
-              </motion.div>
+              </div>
+            ) : workspaceLoading ? (
+              <WorkspaceViewSkeleton tab={activeTab} />
             ) : (
-              <motion.div
-                key={`project-${activeWorkspace.id}-${activeTab}`}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
-              >
-                {workspaceLoading ? (
-                  <WorkspaceViewSkeleton tab={activeTab} />
-                ) : (
-                  <>
+              <>
                 {activeTab === 'board' && (
                   <KanbanBoard
                     workspace={activeWorkspace}
@@ -1557,44 +1651,46 @@ export function App() {
                     onToast={pushToast}
                   />
                 )}
-                  </>
-                )}
-              </motion.div>
+              </>
             )}
-          </AnimatePresence>
+          </Suspense>
         </main>
       </div>
 
       {/* Global Command Palette */}
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        tasks={tasks}
-        onNavigate={(tab) => {
-          setNavScope('project');
-          setActiveTab(tab);
-        }}
-        onSelectTask={(task) => setSelectedTask(task)}
-        onNewTask={() => {
-          setNavScope('project');
-          setActiveTab('board');
-          setExternalCreateOpen(true);
-        }}
-      />
+      <Suspense fallback={null}>
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          tasks={tasks}
+          onNavigate={(tab) => {
+            setNavScope('project');
+            setActiveTab(tab);
+          }}
+          onSelectTask={(task) => setSelectedTask(task)}
+          onNewTask={() => {
+            setNavScope('project');
+            setActiveTab('board');
+            setExternalCreateOpen(true);
+          }}
+        />
+      </Suspense>
 
       {/* Task Detail & Gatekeeper Diff Modal */}
       {selectedTask && activeWorkspace && (
-        <TaskDiffModal
-          workspace={activeWorkspace}
-          task={selectedTask}
-          currentUser={currentUser}
-          onClose={() => setSelectedTask(null)}
-          onTaskUpdated={(updated) => {
-            setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-            setSelectedTask(updated);
-          }}
-          onToast={pushToast}
-        />
+        <Suspense fallback={null}>
+          <TaskDiffModal
+            workspace={activeWorkspace}
+            task={selectedTask}
+            currentUser={currentUser}
+            onClose={() => setSelectedTask(null)}
+            onTaskUpdated={(updated) => {
+              setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+              setSelectedTask(updated);
+            }}
+            onToast={pushToast}
+          />
+        </Suspense>
       )}
 
       {/* Create Workspace Modal */}
@@ -1757,7 +1853,7 @@ function CreateWorkspaceModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
       <div className="w-full max-w-lg rounded-2xl bg-[#10121b] border border-white/12 shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
           <h3 className="text-base font-semibold text-white">

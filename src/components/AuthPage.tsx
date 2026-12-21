@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowRight,
@@ -189,11 +188,14 @@ export function AuthPage({
 
   return (
     <div className="min-h-screen bg-[#06070b] text-zinc-100 flex flex-col justify-between relative overflow-hidden">
-      {/* Ambient Background */}
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute -top-36 left-1/2 -translate-x-1/2 w-[780px] h-[420px] rounded-full bg-indigo-600/12 blur-[140px]" />
-        <div className="bg-cp-grid absolute inset-0 opacity-75" />
-      </div>
+      {/* Ambient Background (GPU-light radial glow, zero heavy CSS blur filter) */}
+      <div
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 68% 42% at 50% 0%, rgba(99, 102, 241, 0.14), transparent 72%)',
+        }}
+      />
 
       {/* Minimal Top Bar */}
       <header className="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
@@ -242,21 +244,8 @@ export function AuthPage({
 
       {/* Centered Auth Card */}
       <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-4">
-        <motion.div
-          initial={{ opacity: 0, y: 18, scale: 0.985 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full max-w-[440px] space-y-4"
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={mode}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="text-center space-y-2.5"
-            >
+        <div className="w-full max-w-[440px] space-y-4">
+          <div className="text-center space-y-2.5">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono uppercase tracking-wider border bg-white/[0.03] border-white/10 text-zinc-300">
                 {mode === 'login' ? (
                   <>
@@ -287,8 +276,7 @@ export function AuthPage({
                       'Create your developer account to start collaborating in CodePulse.',
                     )}
               </p>
-            </motion.div>
-          </AnimatePresence>
+          </div>
 
           <div className="cp-panel rounded-2xl p-5 sm:p-6 space-y-4">
             {/* Explicit Mode Switcher */}
@@ -317,28 +305,22 @@ export function AuthPage({
               </button>
             </div>
 
-            <AnimatePresence>
-              {notice && (
-                <motion.div
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.18 }}
-                  className={`p-3 rounded-xl border text-xs leading-relaxed flex items-start gap-2 ${
-                    notice.tone === 'info'
-                      ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-200'
-                      : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                  }`}
-                >
-                  {notice.tone === 'info' ? (
-                    <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  )}
-                  <span>{notice.message}</span>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {notice && (
+              <div
+                className={`p-3 rounded-xl border text-xs leading-relaxed flex items-start gap-2 ${
+                  notice.tone === 'info'
+                    ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-200'
+                    : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                }`}
+              >
+                {notice.tone === 'info' ? (
+                  <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                )}
+                <span>{notice.message}</span>
+              </div>
+            )}
 
             {/* Intent-Specific GitHub OAuth CTA (Web only; Desktop opens directly into Email & Password) */}
             {!isDesktop && (
@@ -407,17 +389,8 @@ export function AuthPage({
               </>
             )}
 
-            <AnimatePresence mode="wait" initial={false}>
-              {mode === 'login' ? (
-                <motion.form
-                  key="login"
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 10 }}
-                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                  onSubmit={handleLoginSubmit}
-                  className="space-y-4"
-                >
+            {mode === 'login' ? (
+              <form onSubmit={handleLoginSubmit} className="space-y-4">
                   <div>
                     <label className="block text-xs font-medium text-zinc-300 mb-1.5">
                       {L('Email Kerja', 'Work Email')}
@@ -463,19 +436,11 @@ export function AuthPage({
                         ? L('Sedang masuk...', 'Signing in...')
                         : L('Masuk ke Konsol', 'Sign In to Console')}
                     </span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </motion.form>
-              ) : (
-                <motion.form
-                  key="register"
-                  initial={{ opacity: 0, x: 10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -10 }}
-                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                  onSubmit={handleRegisterSubmit}
-                  className="space-y-3.5"
-                >
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-medium text-zinc-300 mb-1.5">
@@ -556,9 +521,8 @@ export function AuthPage({
                     </span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
-                </motion.form>
-              )}
-            </AnimatePresence>
+                </form>
+            )}
 
             <div className="pt-2 border-t border-white/[0.07] text-center text-xs text-zinc-400">
               {mode === 'login' ? (
@@ -586,7 +550,7 @@ export function AuthPage({
               )}
             </div>
           </div>
-        </motion.div>
+        </div>
       </main>
     </div>
   );

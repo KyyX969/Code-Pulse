@@ -234,11 +234,13 @@ export function KanbanBoard({
       );
       return;
     }
+    const previousTasks = tasks;
+    onTasksChange(tasks.filter((t) => t.id !== task.id));
+    onToast('info', L(`Menghapus #${task.taskCode}`, `Deleted #${task.taskCode}`));
     try {
       await api.deleteTask(workspace.id, task.id);
-      onTasksChange(tasks.filter((t) => t.id !== task.id));
-      onToast('info', L(`Menghapus #${task.taskCode}`, `Deleted #${task.taskCode}`));
     } catch (err) {
+      onTasksChange(previousTasks);
       onToast('error', err instanceof Error ? err.message : L('Gagal menghapus', 'Delete failed'));
     }
   }
@@ -928,7 +930,7 @@ function CreateTaskModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
       <div className="w-full max-w-lg rounded-2xl bg-[#10121b] border border-white/12 shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
           <h3 className="text-base font-semibold text-white">

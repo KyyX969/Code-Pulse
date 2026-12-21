@@ -20,7 +20,7 @@ export function OtaUpdateBanner({ ota }: { ota: AutoOtaState }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.96 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-auto p-3.5 rounded-2xl border border-cyan-500/40 bg-[#0d121d]/95 backdrop-blur-md shadow-2xl space-y-2.5"
+            className="pointer-events-auto p-3.5 rounded-2xl border border-cyan-500/40 bg-[#0d121d] shadow-2xl space-y-2.5"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -80,7 +80,7 @@ export function OtaUpdateBanner({ ota }: { ota: AutoOtaState }) {
             initial={{ opacity: 0, y: 18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.96 }}
-            className="pointer-events-auto p-3.5 rounded-2xl border border-amber-500/40 bg-[#17130b]/95 backdrop-blur-md shadow-2xl space-y-2"
+            className="pointer-events-auto p-3.5 rounded-2xl border border-amber-500/40 bg-[#17130b] shadow-2xl space-y-2"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="text-xs font-semibold text-amber-200">
