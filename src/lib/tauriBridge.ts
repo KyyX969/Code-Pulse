@@ -175,6 +175,11 @@ export async function restartDesktopApp(): Promise<void> {
   await invoke<void>('restart_desktop_app');
 }
 
+export async function quitDesktopApp(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>('quit_desktop_app');
+}
+
 export async function isWindowFullscreen(): Promise<boolean> {
   if (!isTauriRuntime()) return false;
   return getCurrentWindow().isFullscreen();

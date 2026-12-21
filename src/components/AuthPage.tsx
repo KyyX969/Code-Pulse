@@ -9,15 +9,16 @@ import {
   Mail,
   Maximize2,
   Minimize2,
-  ShieldCheck,
   Sparkles,
   User,
+  X,
 } from 'lucide-react';
 import type { PublicUser, SystemCapabilities } from '../../shared/types.ts';
 import { api, resolveApiUrl } from '../lib/api.ts';
 import { useLanguage } from '../lib/i18nContext.ts';
 import {
   isTauriRuntime,
+  quitDesktopApp,
   toggleWindowFullscreen,
 } from '../lib/tauriBridge.ts';
 import { CodePulseLogo } from './CodePulseLogo.tsx';
@@ -210,21 +211,31 @@ export function AuthPage({
           )}
           <LanguageToggle />
           {isDesktop && (
-            <button
-              type="button"
-              onClick={() => {
-                if (onToggleFullscreen) onToggleFullscreen();
-                else void toggleWindowFullscreen();
-              }}
-              className="p-2 rounded-xl border border-white/10 bg-zinc-900/70 hover:bg-zinc-800 text-zinc-300 hover:text-white transition cursor-pointer"
-              title={
-                fullscreen
-                  ? L('Keluar Layar Penuh (F11)', 'Exit Fullscreen (F11)')
-                  : L('Mode Layar Penuh (F11)', 'Fullscreen (F11)')
-              }
-            >
-              {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  if (onToggleFullscreen) onToggleFullscreen();
+                  else void toggleWindowFullscreen();
+                }}
+                className="p-2 rounded-xl border border-white/10 bg-zinc-900/70 hover:bg-zinc-800 text-zinc-300 hover:text-white transition cursor-pointer"
+                title={
+                  fullscreen
+                    ? L('Keluar Layar Penuh (F11)', 'Exit Fullscreen (F11)')
+                    : L('Mode Layar Penuh (F11)', 'Fullscreen (F11)')
+                }
+              >
+                {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => void quitDesktopApp()}
+                className="p-2 rounded-xl border border-white/10 bg-zinc-900/70 hover:bg-rose-500/20 hover:border-rose-500/35 text-zinc-300 hover:text-rose-200 transition cursor-pointer"
+                title={L('Tutup Aplikasi', 'Close App')}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </>
           )}
         </div>
       </header>
@@ -586,22 +597,8 @@ export function AuthPage({
               )}
             </div>
           </div>
-
-          <div className="flex items-center justify-center gap-2 text-[11px] text-zinc-500">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>
-              {L(
-                'Dilindungi Vault AES-256-GCM & sesi HTTP-only bertanda tangan',
-                'Protected by AES-256-GCM vault & signed HTTP-only sessions',
-              )}
-            </span>
-          </div>
         </motion.div>
       </main>
-
-      <footer className="relative z-10 py-3 text-center text-[11px] text-zinc-600">
-        {L('CodePulse — Hub Rekayasa Perangkat Lunak Enterprise', 'CodePulse Enterprise Engineering Hub')}
-      </footer>
     </div>
   );
 }

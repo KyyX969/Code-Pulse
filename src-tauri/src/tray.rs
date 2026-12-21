@@ -14,6 +14,13 @@ pub fn show_and_focus_main_window<R: Runtime>(app: &AppHandle<R>) {
 
 pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let show_i = MenuItem::with_id(app, "show", "Buka CodePulse", true, None::<&str>)?;
+    let hide_i = MenuItem::with_id(
+        app,
+        "hide",
+        "Sembunyikan ke Tray (Latar Belakang)",
+        true,
+        None::<&str>,
+    )?;
     let fullscreen_i = MenuItem::with_id(
         app,
         "toggle_fullscreen",
@@ -28,16 +35,9 @@ pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let status_i = MenuItem::with_id(
-        app,
-        "status",
-        "Mode: Single-Instance & OTA Aktif",
-        false,
-        None::<&str>,
-    )?;
     let quit_i = MenuItem::with_id(app, "quit", "Keluar Aplikasi", true, None::<&str>)?;
 
-    let menu = Menu::with_items(app, &[&show_i, &fullscreen_i, &reload_i, &status_i, &quit_i])?;
+    let menu = Menu::with_items(app, &[&show_i, &hide_i, &fullscreen_i, &reload_i, &quit_i])?;
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .menu(&menu)
@@ -45,6 +45,11 @@ pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
                 show_and_focus_main_window(app);
+            }
+            "hide" => {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
             }
             "toggle_fullscreen" => {
                 if let Some(window) = app.get_webview_window("main") {

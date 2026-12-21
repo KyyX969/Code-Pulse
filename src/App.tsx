@@ -73,6 +73,7 @@ import { realtimeClient } from './lib/realtime.ts';
 import {
   isTauriRuntime,
   isWindowFullscreen,
+  quitDesktopApp,
   toggleWindowFullscreen,
 } from './lib/tauriBridge.ts';
 
@@ -1170,7 +1171,7 @@ export function App() {
           <div className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between gap-2 text-[10px] font-mono text-emerald-300">
             <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
               <Laptop className="w-3 h-3 shrink-0" />
-              <span className="truncate">{L('Desktop & Tray Aktif', 'Desktop & Tray Active')}</span>
+              <span className="truncate">{L('Desktop Aktif', 'Desktop Active')}</span>
             </span>
             <button
               type="button"
@@ -1350,10 +1351,20 @@ export function App() {
               type="button"
               onClick={() => void handleLogout()}
               className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
-              title={L('Keluar', 'Sign out')}
+              title={L('Keluar Akun', 'Sign out')}
             >
               <LogOut className="w-4 h-4" />
             </button>
+            {isDesktop && (
+              <button
+                type="button"
+                onClick={() => void quitDesktopApp()}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-300 hover:bg-rose-500/15 transition cursor-pointer"
+                title={L('Tutup Aplikasi', 'Close App')}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </header>
 

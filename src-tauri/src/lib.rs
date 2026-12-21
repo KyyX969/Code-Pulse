@@ -134,6 +134,12 @@ fn restart_desktop_app(app: AppHandle) {
     app.restart();
 }
 
+#[tauri::command]
+fn quit_desktop_app(app: AppHandle, state: State<'_, PreviewServerState>) {
+    clear_active_preview(&state);
+    app.exit(0);
+}
+
 fn log_startup_issue(app: Option<&AppHandle>, message: &str) {
     let base_dir = app
         .and_then(|a| a.path().app_local_data_dir().ok())
@@ -240,9 +246,11 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let _ = window.hide();
-                api.prevent_close();
+            if let WindowEvent::CloseRequested { .. } = event {
+                let app = window.app_handle();
+                let preview_state = app.state::<PreviewServerState>();
+                clear_active_preview(&preview_state);
+                app.exit(0);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -259,7 +267,8 @@ pub fn run() {
             get_ota_status,
             check_ota_update,
             clear_ota_cache_cmd,
-            restart_desktop_app
+            restart_desktop_app,
+            quit_desktop_app
         ])
         .run(tauri::generate_context!());
 
